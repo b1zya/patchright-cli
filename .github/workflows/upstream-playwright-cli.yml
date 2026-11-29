@@ -149,6 +149,19 @@ jobs:
             gh pr edit "$number" --body-file body.md --add-label "$labels"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
+      # The tracking branch is always cut from the upstream HEAD, so it carries every commit an
+      # older tracking PR does; runs never overlap (the concurrency group), so any other open
+      # track-playwright-cli_* PR is older and only adds review noise.
+      - name: Close older tracking pull requests
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD: ${{ needs.track.outputs.head }}
+        run: |
+          for old in $(gh pr list --state open --json headRefName --jq '.[].headRefName | select(startswith("track-playwright-cli_"))'); do
+            [ "$old" = "$BRANCH" ] && continue
+            gh pr close "$old" --delete-branch --comment "Superseded by #$NUMBER (microsoft/playwright-cli ${HEAD:0:7})." \
+              || echo "::warning::Could not close $old, superseded by #$NUMBER."
+          done
       - name: Merge automatically (nothing we use changed, green CI)
         if: env.CLASSIFICATION == 'safe' && steps.ci.outputs.result == 'success'
         run: |
