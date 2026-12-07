@@ -17,9 +17,9 @@
   },
   "playwrightCli": {
     "repository": "microsoft/playwright-cli",
-    "commit": "c872a33cec77fa03c28fa7c6d1ad99d15d04ce42",
-    "date": "2026-11-18T18:50:12Z",
-    "trackedAt": "2026-11-23",
+    "commit": "bca79d3697a752a0b7fbfaeb09bcff18b9dab0a2",
+    "date": "2026-11-30T22:36:14Z",
+    "trackedAt": "2026-12-07",
     "vendorSha256": {
       "vendor/playwright-cli/tests/integration.spec.ts": "4c289020b156eedbb731c093395445d52d969d944b3b312fb85b44c2d2b1a005"
     }
