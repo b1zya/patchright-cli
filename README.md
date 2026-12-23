@@ -28,7 +28,7 @@ Because the `patchright-cli` npm name belongs to an unrelated project, this one 
 ## Install
 
 ```bash
-npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.2.0/b1zya-patchright-cli-0.2.0.tgz
+npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.3.0/b1zya-patchright-cli-0.3.0.tgz
 patchright-cli doctor
 ```
 
