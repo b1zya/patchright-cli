@@ -19,7 +19,7 @@
 // any command line containing `cliDaemon.js`, which would also kill a playwright-cli
 // running next to us; we additionally require the patchright-core package path.
 
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import os from 'os';
 
 export const corePackageMarker = 'patchright-core';
@@ -42,24 +42,28 @@ function pidFilterFromEnv(): Set<number> | undefined {
   return new Set(pidFilterEnv.split(',').map(p => parseInt(p, 10)).filter(n => !isNaN(n)));
 }
 
+// The query's own command line contains every marker it looks for, so it excludes itself
+// ($PID), and it runs without a cmd.exe wrapper, which would match the same way.
+export function windowsKillScript(pidFilter?: Set<number>): string {
+  const scriptClause = daemonScriptMarkers.map(p => `$_.CommandLine -like '*${p}*'`).join(' -or ');
+  const clauses = [
+    '($_.ProcessId -ne $PID)',
+    `((($_.CommandLine -like '*${corePackageMarker}*') -and (${scriptClause})) -or ($_.CommandLine -like '*${watchdogProcessMarker}*'))`,
+  ];
+  if (pidFilter)
+    clauses.push(`(${[...pidFilter].map(p => `$_.ProcessId -eq ${p}`).join(' -or ')})`);
+  return `Get-CimInstance Win32_Process `
+    + `| Where-Object { ${clauses.join(' -and ')} } `
+    + `| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }`;
+}
+
 export async function killAllDaemons(): Promise<number[]> {
   const pidFilter = pidFilterFromEnv();
   const killed: number[] = [];
 
   try {
     if (os.platform() === 'win32') {
-      const scriptClause = daemonScriptMarkers.map(p => `$_.CommandLine -like '*${p}*'`).join(' -or ');
-      const clauses = [`((($_.CommandLine -like '*${corePackageMarker}*') -and (${scriptClause})) -or ($_.CommandLine -like '*${watchdogProcessMarker}*'))`];
-      if (pidFilter)
-        clauses.push(`(${[...pidFilter].map(p => `$_.ProcessId -eq ${p}`).join(' -or ')})`);
-      const whereClause = clauses.join(' -and ');
-      const result = execSync(
-          `powershell -NoProfile -NonInteractive -Command `
-          + `"Get-CimInstance Win32_Process `
-          + `| Where-Object { ${whereClause} } `
-          + `| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }"`,
-          { encoding: 'utf-8', windowsHide: true }
-      );
+      const result = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', windowsKillScript(pidFilter)], { encoding: 'utf-8', windowsHide: true });
       const pids = result.split('\n')
           .map(line => line.trim())
           .filter(line => /^\d+$/.test(line));

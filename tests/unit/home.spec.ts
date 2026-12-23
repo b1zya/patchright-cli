@@ -83,7 +83,7 @@ test('lists only live sessions of this workspace, default first, and says why on
   expect(text).toContain('Browsers open in this workspace (4):');
   expect(text).toContain('- default: headless chrome, 1 tab, current "default" https://default.test/');
   expect(text).toContain('- zeta: headed chrome, profile work, 1 tab');
-  expect(text).toContain('- old: headless chrome, started by a newer patchright-cli; open restarts it');
+  expect(text).toContain('- old: headless chrome, started by another version of patchright-cli; open restarts it');
   expect(text).toContain('- stuck: headless chrome, busy (no answer within 1.5 s)');
   expect(text).toContain('patchright-cli -s=old open');
   expect(text).not.toContain('foreign');

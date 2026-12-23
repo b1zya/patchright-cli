@@ -22,12 +22,13 @@
 //   - extraCommands: commands implemented on the client (console, config-print, identity, doctor);
 //   - clientOnlyFlags: flags the daemon must never see (it rejects unknown options).
 
+import { backgroundTabCommand } from '../commands/backgroundTab';
 import { batchCommand } from '../commands/batch';
 import { configPrintCommand } from '../commands/configPrint';
 import { consoleCommand } from '../commands/console';
 import { doctorCommand } from '../commands/doctor';
 import { envCommand } from '../commands/env';
-import { cookieFileCommands } from '../commands/cookies';
+import { cookieClearCommand, cookieFileCommands } from '../commands/cookies';
 import { identityCommand } from '../commands/identity';
 import { pageShortcutCommands } from '../commands/pageShortcuts';
 import { profileDeleteCommand, profileListCommand } from '../commands/profiles';
@@ -118,6 +119,8 @@ export type CommandContext = {
 
 export type ClientCommand = {
   name: string;
+  // For a daemon command the client handles only with some flags; otherwise it goes to the daemon.
+  applies?(args: MinimistArgs): boolean;
   run(ctx: CommandContext): Promise<void>;
 };
 
@@ -159,6 +162,6 @@ export const noopStealth: StealthLayer = {
 export const stealth: StealthLayer = {
   resolveLaunchProfile,
   guardCommand,
-  extraCommands: [consoleCommand, configPrintCommand, identityCommand, doctorCommand, selftestCommand, envCommand, batchCommand, waitForUserCommand, profileListCommand, profileDeleteCommand, ...pageShortcutCommands, ...cookieFileCommands],
+  extraCommands: [consoleCommand, configPrintCommand, identityCommand, doctorCommand, selftestCommand, envCommand, batchCommand, waitForUserCommand, profileListCommand, profileDeleteCommand, ...pageShortcutCommands, ...cookieFileCommands, cookieClearCommand, backgroundTabCommand],
   clientOnlyFlags: clientOnlyFlagNames,
 };

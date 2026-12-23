@@ -42,6 +42,27 @@ test('open data URL', { annotation: { type: 'issue', description: 'https://githu
   }));
 });
 
+// The check also reads the home directory; point it away from the developer's own copies.
+function updateCheckEnv() {
+  const home = test.info().outputPath('user');
+  return { CI: '', NO_UPDATE_NOTIFIER: '', HOME: home, USERPROFILE: home };
+}
+
+test('warns when a skill copy in the home directory is out of date', async ({}) => {
+  const env = updateCheckEnv();
+  for (const dir of ['.agents', '.codex']) {
+    const skillDir = path.join(env.HOME, dir, 'skills', 'patchright-cli');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'old');
+  }
+  const { error } = await runCli(['--help'], env);
+  expect(error).toContain(`'~/.agents/skills/patchright-cli'`);
+  expect(error).toContain('Run `patchright-cli install --skills=agents --global`');
+  expect(error).toContain(`'~/.codex/skills/patchright-cli'`);
+  expect(error).toContain('Delete that directory');
+  expect(error).not.toContain('.claude');
+});
+
 test('warns when installed skill is out of date', async ({}) => {
   expect(await runCli(['install', '--skills'], { NO_UPDATE_NOTIFIER: '1' })).toEqual(expect.objectContaining({
     exitCode: 0,
@@ -50,7 +71,7 @@ test('warns when installed skill is out of date', async ({}) => {
   const skillFile = path.join(test.info().outputPath(), '.claude', 'skills', 'patchright-cli', 'SKILL.md');
   fs.appendFileSync(skillFile, 'x');
 
-  const env = { CI: '', NO_UPDATE_NOTIFIER: '' };
+  const env = updateCheckEnv();
   expect(await runCli(['--help'], env)).toEqual(expect.objectContaining({
     error: expect.stringContaining('does not match the tool version'),
   }));
@@ -68,7 +89,7 @@ test('warns when an installed reference file drifts', async ({}) => {
   const reference = path.join(test.info().outputPath(), '.claude', 'skills', 'patchright-cli', 'references', 'stealth.md');
   fs.appendFileSync(reference, 'x');
 
-  expect(await runCli(['--help'], { CI: '', NO_UPDATE_NOTIFIER: '' })).toEqual(expect.objectContaining({
+  expect(await runCli(['--help'], updateCheckEnv())).toEqual(expect.objectContaining({
     error: expect.stringContaining('does not match the tool version'),
   }));
 });
@@ -81,7 +102,7 @@ test('does not warn when installed skill only differs in line endings', async ({
   const skillFile = path.join(test.info().outputPath(), '.claude', 'skills', 'patchright-cli', 'SKILL.md');
   fs.writeFileSync(skillFile, fs.readFileSync(skillFile, 'utf8').replace(/\n/g, '\r\n'));
 
-  expect(await runCli(['--help'], { CI: '', NO_UPDATE_NOTIFIER: '' })).toEqual(expect.objectContaining({
+  expect(await runCli(['--help'], updateCheckEnv())).toEqual(expect.objectContaining({
     error: expect.not.stringContaining('does not match the tool version'),
   }));
 });

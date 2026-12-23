@@ -9,6 +9,7 @@ Releases are GitHub releases with the npm tarball attached; nothing is published
 3. Bump the version and commit:
    ```bash
    npm version --no-git-tag-version x.y.z
+   # the install URL in README.md and skills/patchright-cli/SKILL.md names the version (a docs test compares them)
    git commit -am "chore: mark vx.y.z"
    ```
    Open a PR, merge it.
@@ -21,4 +22,4 @@ Releases are GitHub releases with the npm tarball attached; nothing is published
    ```bash
    gh release create vx.y.z --title "patchright-cli vx.y.z" --notes-file <(sed -n '/^## \[x.y.z\]/,/^## \[/p' CHANGELOG.md | sed '$d')
    ```
-6. Install instructions to quote in the notes: `npm i -g github:b1zya/patchright-cli#vx.y.z` or the tarball URL from the release assets.
+6. Install instructions to quote in the notes: `npm install -g --allow-remote=root <tarball URL from the release assets>`. Not `github:b1zya/patchright-cli#vx.y.z`: npm 10 and 11 fail to build it globally and npm 12 refuses git without `--allow-git=root`.

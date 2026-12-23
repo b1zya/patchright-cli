@@ -101,13 +101,20 @@ patchright-cli cookie-set remember_me token123 --expires=1893456000
 
 ```bash
 patchright-cli cookie-delete session_id
+patchright-cli cookie-delete session_id --domain=example.com --path=/app   # only that one
 ```
 
-### Clear All Cookies
+### Clear Cookies
 
 ```bash
+# One site: example.com and its subdomains; logins on other sites stay
+patchright-cli cookie-clear --domain=example.com
+
+# Every site in the profile
 patchright-cli cookie-clear
 ```
+
+`cookie-delete --domain` matches the cookie's exact domain (`example.com` and `.example.com` differ); `cookie-clear --domain` takes subdomains too, like `cookie-export --domain`.
 
 ### Advanced: Multiple Cookies or Custom Options
 

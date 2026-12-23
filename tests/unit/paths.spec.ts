@@ -19,7 +19,7 @@ import path from 'path';
 import { test, expect } from 'patchright/test';
 
 import { browsersPathVariable, coreEnvOverrides, coreProcessEnv } from '../../src/daemonEnv';
-import { cacheDir, daemonRoot, skillInstallCommand, skillInstallDir, socketsDir, stateRoot } from '../../src/paths';
+import { cacheDir, daemonRoot, parseSkillTarget, skillInstallCommand, skillInstallDir, socketsDir, stateRoot } from '../../src/paths';
 
 function withHome<T>(home: string | undefined, fn: () => T): T {
   const previous = process.env.PATCHRIGHT_CLI_HOME;
@@ -63,6 +63,8 @@ test('daemon env points every core hook into the state root', () => {
 test('skill install targets and repair commands', () => {
   expect(skillInstallDir('claude', '/w')).toBe(path.join('/w', '.claude', 'skills', 'patchright-cli'));
   expect(skillInstallDir('agents', '/w')).toBe(path.join('/w', '.agents', 'skills', 'patchright-cli'));
+  expect([true, 'claude', 'agents', 'codex', 'opencode'].map(parseSkillTarget)).toEqual(['claude', 'claude', 'agents', 'agents', 'agents']);
+  expect(() => parseSkillTarget('cursor')).toThrow('Unknown skills target');
   expect(skillInstallCommand('claude')).toBe('patchright-cli install --skills');
   expect(skillInstallCommand('agents', true)).toBe('patchright-cli install --skills=agents --global');
 });

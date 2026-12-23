@@ -72,7 +72,9 @@ export const overlay: HelpOverlay = {
   ],
   removeCommands: [],
   removeFlags: {
-    attach: ['extension'],
+    // Everything that only works through the browser extension, which we do not support.
+    attach: ['extension', 'profile-dir-name', 'session-color', 'no-tab-group'],
+    detach: ['close-tabs'],
   },
   flagHelp: {
     open: {
@@ -82,7 +84,12 @@ export const overlay: HelpOverlay = {
       persistent: 'use the persistent per-session profile (already the default; see --isolated)',
       profile: 'a named profile any session can open (e.g. --profile=work; see profile-list), or a path to a user data directory (./dir, /abs/dir)',
     },
+    install: {
+      skills: 'install skills, possible values: claude (default, .claude/skills), agents (.agents/skills; codex and opencode are aliases).',
+    },
     attach: {
+      cdp: 'connect to a running browser: a cdp endpoint url, a channel with remote debugging enabled (chrome, msedge), or remote-debugging://chrome?userDataDir=<path>',
+      session: 'session name (defaults to the bound browser name, the channel or "default")',
       config: 'path to a patchright-cli config file, defaults to .playwright/patchright-cli.config.json',
     },
   },

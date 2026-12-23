@@ -151,7 +151,8 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
     const contextOptions: Record<string, any> = (browser.contextOptions ??= {});
     const env: Record<string, string> = {};
 
-    if (args.extension)
+    // Since 1.66 the daemon also takes the extension as a CDP URL, from the flag or the config.
+    if (args.extension || config.extension || [args.cdp, browser.cdpEndpoint].some(url => String(url ?? '').startsWith('extension://')))
       throw new Error('Attaching through the browser extension is not supported by patchright-cli.');
 
     // Attaching to an external browser: nothing to launch, only our config and a warning.

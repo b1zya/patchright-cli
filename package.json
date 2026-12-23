@@ -46,12 +46,12 @@
     "session-check": "node scripts/session-check.mjs --verbose"
   },
   "dependencies": {
-    "patchright-core": "1.64.3"
+    "patchright-core": "1.66.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
-    "patchright": "1.64.3",
+    "patchright": "1.66.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

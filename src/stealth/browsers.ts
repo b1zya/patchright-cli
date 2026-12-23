@@ -94,6 +94,19 @@ export function coreVersionForExecutable(executablePath: string): string | undef
 // all; the daemon launches that file as it is.
 export const customChannel = 'custom';
 
+const profileChannel = /^(custom|chromium|chrome-for-testing|(chrome|msedge)(-(beta|dev|canary))?)$/;
+
+// Whether `ud-<session>-<channel>` (profileDirFor) is a profile of this very session. A session
+// may own several, one per --browser it was opened with. The channel is matched as a whole:
+// a prefix match would take `ud-shop-eu-chrome` of session "shop-eu" for one of "shop".
+export function isSessionProfileDir(entry: string, sessionName: string, currentChannel?: string): boolean {
+  const prefix = `ud-${sessionName}-`;
+  if (!entry.startsWith(prefix))
+    return false;
+  const channel = entry.slice(prefix.length);
+  return channel === currentChannel || profileChannel.test(channel);
+}
+
 export function resolveChannel(requested: string | undefined, find: ExecutableFinder, executablePath?: string, exists: (file: string) => boolean = fs.existsSync): ChannelChoice {
   if (executablePath) {
     if (requested)

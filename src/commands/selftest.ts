@@ -133,9 +133,9 @@ export function openArgsFrom(args: MinimistArgs): string[] {
 export function inPageCode(): string {
   return [
     'async page => {',
-    `  const main = await page.evaluate(${checksSource}, undefined, undefined, false);`,
+    `  const main = await page.evaluate(${checksSource}, undefined, { isolatedContext: false });`,
     '  await page.reload();',
-    `  const cache = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.endsWith('/asset.js')).map(e => e.transferSize), undefined, undefined, false);`,
+    `  const cache = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.endsWith('/asset.js')).map(e => e.transferSize), undefined, { isolatedContext: false });`,
     '  return { main, cache };',
     '}',
   ].join('\n');

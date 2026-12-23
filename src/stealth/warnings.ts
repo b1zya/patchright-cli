@@ -38,6 +38,7 @@ export type LeakKey =
   | 'media-emulation'
   | 'route-cache'
   | 'route-shadows-init'
+  | 'route-fetch'
   | 'init-script-route'
   | 'main-world-eval'
   | 'console-unavailable'
@@ -124,13 +125,17 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
     severity: 'MEDIUM',
     message: 'Document requests matching this route skip init-script injection.',
   },
+  'route-fetch': {
+    severity: 'MEDIUM',
+    message: 'This route fetches the real response from Node instead of Chrome (--upstream, or --allow-origin without a mocked body); the server sees a TLS and HTTP fingerprint that is not the browser.',
+  },
   'init-script-route': {
     severity: 'MEDIUM',
     message: 'Init scripts, exposed functions and clock.install make patchright rewrite every HTML document through a catch-all route for the rest of the session (timing-attack surface).',
   },
   'main-world-eval': {
     severity: 'LOW',
-    message: 'Running in the page main world: side effects and stack frames are observable by page scripts and the page CSP applies.',
+    message: 'Running in the page main world: side effects and stack frames are observable by page scripts, the page CSP applies and the page counts as activated by the user (navigator.userActivation).',
   },
   'console-unavailable': {
     severity: 'INFO',

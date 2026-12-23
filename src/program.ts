@@ -22,12 +22,12 @@
 import { spawn } from 'child_process';
 
 import { readState } from './humanize/state';
-import { describeLifetime, describeLifetimeNote, removeLifetimeFiles, resolveLifetime, runWatchdog, startWatchdog, stopWatchdog, touchActivity, watchdogCommand } from './lifetime';
+import { describeLifetime, describeLifetimeNote, isAgentHost, removeLifetimeFiles, resolveLifetime, runWatchdog, startWatchdog, stopWatchdog, touchActivity, watchdogCommand } from './lifetime';
 
 import fs from 'fs';
 import path from 'path';
 
-import { isKnownChannel, listChannelSessions } from './channelSessions';
+import { attachTargetChannel, listChannelSessions } from './channelSessions';
 import { JsonOutput, TextOutput } from './output';
 import { clientKey, createClientInfo, explicitSessionName, Registry, resolveSessionName } from './registry';
 import { Session } from './session';
@@ -45,6 +45,7 @@ import { processExit } from './bootstrap';
 
 import type { InstallResult, ListData, ListedBrowser, Output } from './output';
 import type { ClientInfo, SessionFile } from './registry';
+import type { RunResult } from './session';
 import type { MinimistArgs } from './args';
 import type { CommandContext } from './stealth';
 
@@ -90,11 +91,8 @@ const booleanOptions: string[] = [
   'g', // alias for --global, normalized above; boolean so it never swallows the next arg
 ];
 
-export async function program(options?: { embedderVersion?: string }) {
-  const clientInfo = createClientInfo();
+export function parseArgs(argv: string[]): MinimistArgs {
   const help = loadHelp();
-
-  const argv = process.argv.slice(2);
   const boolean = [...help.booleanOptions, ...booleanOptions];
   const args: MinimistArgs = minimist(argv, { boolean, string: ['_'] });
   // Normalize -s alias to --session
@@ -107,6 +105,13 @@ export async function program(options?: { embedderVersion?: string }) {
     args.global = true;
     delete args.g;
   }
+  return args;
+}
+
+export async function program(options?: { args?: MinimistArgs, embedderVersion?: string }) {
+  const clientInfo = createClientInfo();
+  const help = loadHelp();
+  const args = options?.args ?? parseArgs(process.argv.slice(2));
 
   const output: Output = args.json ? new JsonOutput() : new TextOutput();
   const commandName = args._?.[0];
@@ -126,7 +131,7 @@ export async function program(options?: { embedderVersion?: string }) {
   }
 
   const command = commandName && help.commands[commandName];
-  const agentSkill = process.env.CLAUDECODE || process.env.COPILOT_CLI ? path.relative(process.cwd(), path.join(bundledSkillDir(), 'SKILL.md')) : undefined;
+  const agentSkill = isAgentHost(process.env) ? path.relative(process.cwd(), path.join(bundledSkillDir(), 'SKILL.md')) : undefined;
   // A bare run is the home view (src/commands/home.ts): live sessions and what to run next.
   if (!commandName && !args.help && !args.h) {
     const home = await collectHome({ registry: await Registry.load(), clientInfo, version: options?.embedderVersion ?? clientInfo.version, core: corePackageJSON.version, skill: agentSkill });
@@ -212,13 +217,18 @@ export async function program(options?: { embedderVersion?: string }) {
         args.extension = true;
       }
 
-      const cdpChannel = typeof args.cdp === 'string' && isKnownChannel(args.cdp) ? args.cdp : undefined;
+      const cdpChannel = typeof args.cdp === 'string' ? attachTargetChannel(args.cdp) : undefined;
       const targetName = attachTarget ?? cdpChannel ?? extensionChannel ?? args.endpoint as string ?? args.cdp as string;
       if (!targetName)
         output.errorAttachNoTarget();
       const attachSessionName = explicitSessionName(args.session as string) ?? attachTarget ?? cdpChannel ?? extensionChannel ?? sessionName;
       args.session = attachSessionName;
-      const { pid } = await startSession(attachSessionName, registry, clientInfo, args, 'attach', output);
+      const { pid } = await startSession(attachSessionName, registry, clientInfo, args, 'attach', output).catch(async (e: Error & { daemonPid?: number }) => {
+        // Only a daemon that could not reach the browser: a bad flag or config is not about the channel.
+        if (!cdpChannel || !e.daemonPid)
+          throw e;
+        return output.errorAttachToChannel(e.message, await listChannelSessions());
+      });
       const newEntry = await registry.loadEntry(clientInfo, attachSessionName);
       const toolText = await runInSessionOrStop(newEntry, clientInfo, { _: ['snapshot'], filename: '<auto>' }, output);
       output.attach(attachSessionName, pid, targetName, toolText);
@@ -320,7 +330,7 @@ export async function program(options?: { embedderVersion?: string }) {
     }
     default: {
       const ctx = commandContext(args, sessionName, clientInfo, registry, output);
-      const clientCommand = stealth.extraCommands.find(c => c.name === commandName);
+      const clientCommand = stealth.extraCommands.find(c => c.name === commandName && (!c.applies || c.applies(args)));
       if (clientCommand) {
         await clientCommand.run(ctx);
         return;
@@ -342,8 +352,10 @@ export async function program(options?: { embedderVersion?: string }) {
         output.errorBrowserNotOpenForTool(sessionName);
       if (raw)
         runArgs.raw = true;
-      const text = await runInSession(entry, clientInfo, runArgs, output);
-      if (guard.kind !== 'rewrite') {
+      const { text, isError } = await runToolInSession(entry, clientInfo, runArgs, output);
+      // A failed rewrite prints its error like any other command: nothing to post-process,
+      // and a follow-up snapshot would read as success.
+      if (guard.kind !== 'rewrite' || isError) {
         output.toolResult(text);
         return;
       }
@@ -418,6 +430,10 @@ function commandContext(args: MinimistArgs, sessionName: string, clientInfo: Cli
 }
 
 async function runInSession(entry: SessionFile, clientInfo: ClientInfo, args: MinimistArgs, output: Output, json?: boolean): Promise<string> {
+  return (await runToolInSession(entry, clientInfo, args, output, json)).text;
+}
+
+async function runToolInSession(entry: SessionFile, clientInfo: ClientInfo, args: MinimistArgs, output: Output, json?: boolean): Promise<RunResult> {
   const raw = !!args.raw;
   for (const globalOption of globalOptions)
     delete args[globalOption];
@@ -427,7 +443,7 @@ async function runInSession(entry: SessionFile, clientInfo: ClientInfo, args: Mi
   // Tool errors are reported in the text; surface them through the exit code as well.
   if (result.isError)
     process.exitCode = 1;
-  return result.text;
+  return result;
 }
 
 // Used by `open` / `attach` after `startSession`: if the implicit goto/snapshot

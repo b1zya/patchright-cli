@@ -282,3 +282,43 @@ test('a named profile is shared by name, held by one session at a time, listed a
   expect(fs.existsSync(profileDir)).toBe(false);
   expect(parseJson(await runCli(['profile-list', '--json'])).profiles).toEqual([]);
 });
+
+test('a channel that cannot be attached to fails cleanly and leaves no session', async ({}) => {
+  const dataDir = test.info().outputPath('empty-data-dir');
+  fs.mkdirSync(dataDir);
+  const result = await runCli(['attach', `--cdp=remote-debugging://chrome?userDataDir=${dataDir}`]);
+  expect(result.exitCode).toBe(1);
+  expect(result.error).toContain('DevToolsActivePort');
+  expect(await runCli(['list'])).toEqual(expect.objectContaining({ output: expect.stringContaining('(no browsers)') }));
+});
+
+test('rewritten commands report their errors and eval --main-world saves to a file', async ({}) => {
+  expect(await runCli(['open', 'data:text/html,<button>Go</button><script>window.state = { items: 3 }</script>'])).toEqual(expect.objectContaining({ exitCode: 0 }));
+
+  const click = await runCli(['click', 'nope >>> [', '--humanize']);
+  expect(click.exitCode).toBe(1);
+  expect(click.output).toContain('### Error');
+  expect(click.output).not.toContain('### Snapshot');
+  const snapshot = await runCli(['snapshot', '#nope', '--interactive']);
+  expect(snapshot.exitCode).toBe(1);
+  expect(snapshot.output).toContain('### Error');
+
+  const file = test.info().outputPath('out', 'state.json');
+  for (const flags of [[], ['--json']]) {
+    fs.rmSync(file, { force: true });
+    const saved = await runCli(['eval', '--main-world', 'window.state', '--filename=out/state.json', ...flags]);
+    expect(saved.exitCode, saved.output).toBe(0);
+    expect(saved.output).toContain('out/state.json');
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ items: 3 });
+  }
+  expect((await runCli(['close'])).exitCode).toBe(0);
+});
+
+test('a session of an older core minor version must be reopened, and can still be closed', async ({}) => {
+  expect(await runCli(['open', 'about:blank'], { PLAYWRIGHT_CLI_VERSION_FOR_TEST: '1.60.0' })).toEqual(expect.objectContaining({ exitCode: 0 }));
+  const refused = await runCli(['eval', '--main-world', '1']);
+  expect(refused.exitCode).toBe(1);
+  expect(refused.error).toContain(`session 'default' is v1.60.0`);
+  expect((await runCli(['list'])).output).toContain('incompatible');
+  expect(await runCli(['close'])).toEqual(expect.objectContaining({ exitCode: 0 }));
+});

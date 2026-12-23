@@ -89,16 +89,17 @@ test('eval --main-world becomes a run-code snippet evaluating in the main world'
   expect(result.raw).toBe(true);
   expect(result.args._[0]).toBe('run-code');
   expect(result.args._[1]).toBe(mainWorldEvalCode('() => navigator.webdriver'));
-  expect(result.args._[1]).toContain('page.evaluate(() => navigator.webdriver, undefined, undefined, false)');
+  expect(result.args._[1]).toContain('page.evaluate(() => navigator.webdriver, undefined, { isolatedContext: false })');
   expect(keys(result)).toEqual(['main-world-eval']);
 
-  expect(mainWorldEvalCode('el => el.id', 'e5')).toContain(`page.locator("aria-ref=e5").evaluate(el => el.id, undefined, undefined, false)`);
+  expect(mainWorldEvalCode('el => el.id', 'e5')).toContain(`page.locator("aria-ref=e5").evaluate(el => el.id, undefined, { isolatedContext: false })`);
   expect(mainWorldEvalCode('el => el.id', '#login')).toContain(`page.locator("#login").evaluate(`);
   // Bare expressions are passed as strings so they evaluate in the page, not in the daemon.
-  expect(mainWorldEvalCode('document.title')).toContain(`page.evaluate("document.title", undefined, undefined, false)`);
-  expect(mainWorldEvalCode('JSON.stringify(window.__APP_STATE__)')).toContain(`page.evaluate("JSON.stringify(window.__APP_STATE__)", undefined, undefined, false)`);
+  expect(mainWorldEvalCode('document.title')).toContain(`page.evaluate("document.title", undefined, { isolatedContext: false })`);
+  expect(mainWorldEvalCode('JSON.stringify(window.__APP_STATE__)')).toContain(`page.evaluate("JSON.stringify(window.__APP_STATE__)", undefined, { isolatedContext: false })`);
   expect(mainWorldEvalCode('async () => await fetch("/x").then(r => r.status)')).toContain('page.evaluate(async () => await fetch(');
-  expect(mainWorldEvalCode('function () { return 1 }')).toContain('page.evaluate(function () { return 1 }, undefined, undefined, false)');
+  expect(mainWorldEvalCode('function () { return 1 }')).toContain('page.evaluate(function () { return 1 }, undefined, { isolatedContext: false })');
+  expect(guardCommand('eval', { _: ['eval', '1'], 'main-world': true, format: 'string' }, ctx())).toEqual({ kind: 'deny', message: expect.stringContaining('--format=string') });
   expect(guardCommand('eval', { _: ['eval'], 'main-world': true }, ctx())).toEqual({ kind: 'deny', message: expect.stringContaining('expression') });
 });
 
@@ -120,8 +121,15 @@ test('media emulation warns, clearing it and webmcp stay silent', () => {
 test('route, highlight, tracing and pdf policies', () => {
   expect(keys(guardCommand('route', { _: ['route', '**/api'] }, ctx()))).toEqual(['route-cache']);
   expect(keys(guardCommand('route', { _: ['route', '**/api'] }, ctx({ initScript: ['/x.js'] })))).toEqual(['route-cache', 'route-shadows-init']);
+  const route = (flags: object) => keys(guardCommand('route', { _: ['route', '**/api'], ...flags }, ctx()));
+  expect(route({ upstream: 'https://example.com/a.js' })).toEqual(['route-cache', 'route-fetch']);
+  expect(route({ 'allow-origin': '*' })).toEqual(['route-cache', 'route-fetch']);
+  for (const flags of [{ upstream: 'http://localhost:3000/a.js' }, { upstream: 'http://localhost:3000/a.js', 'allow-origin': '*' }, { 'allow-origin': '*', body: '{}' }, { abort: true }])
+    expect(route(flags), JSON.stringify(flags)).toEqual(['route-cache']);
   expect(guardCommand('unroute', { _: ['unroute'] }, ctx())).toEqual({ kind: 'allow' });
   expect(keys(guardCommand('highlight', { _: ['highlight', 'e1'] }, ctx()))).toEqual(['highlight-dom']);
+  expect(keys(guardCommand('video-start', { _: ['video-start'], cursor: true }, ctx()))).toEqual(['highlight-dom']);
+  expect(guardCommand('video-start', { _: ['video-start'] }, ctx())).toEqual({ kind: 'allow' });
   expect(guardCommand('highlight', { _: ['highlight'], hide: true }, ctx())).toEqual({ kind: 'allow' });
   expect(keys(guardCommand('tracing-start', { _: ['tracing-start'] }, ctx()))).toEqual(['tracing']);
   expect(guardCommand('pdf', { _: ['pdf'] }, ctx({ headless: false })).kind).toBe('deny');

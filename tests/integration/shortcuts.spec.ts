@@ -54,3 +54,44 @@ test('cookie-import reads a cookies.txt and cookie-export writes it back without
   expect(fs.readFileSync(output, 'utf8')).toMatch(/^\.example\.com\tTRUE\t\/\tTRUE\t\d+\tsid\tsecret-value$/m);
   expect((await runCli(['close'])).exitCode).toBe(0);
 });
+
+test('cookie-clear --domain clears one site and never falls back to all of them', async ({}) => {
+  expect((await runCli(['open', 'data:text/html,cookies'])).exitCode).toBe(0);
+  for (const domain of ['.example.com', 'www.example.com', 'notexample.com', 'other.test'])
+    expect((await runCli(['cookie-set', 'sid', '1', `--domain=${domain}`])).exitCode).toBe(0);
+
+  for (const bad of ['--domain', '--domain=', '--domain=https://example.com/'])
+    expect((await runCli(['cookie-clear', bad])).exitCode).toBe(1);
+  expect(parseJson(await runCli(['cookie-clear', '--domain=example.com', '--json']))).toEqual({ domain: 'example.com', count: 2 });
+  // The daemon's own --domain still reaches it.
+  expect((await runCli(['cookie-delete', 'sid', '--domain=other.test'])).exitCode).toBe(0);
+  const left = (await runCli(['cookie-list'])).output;
+  expect(left).toContain('notexample.com');
+  expect(left).not.toMatch(/domain: (\.|www\.)?(example\.com|other\.test)/);
+
+  expect((await runCli(['cookie-clear'])).exitCode).toBe(0);
+  expect((await runCli(['cookie-list'])).output).not.toContain('sid');
+  expect((await runCli(['close'])).exitCode).toBe(0);
+});
+
+for (const flags of [[], ['--isolated']]) {
+  test(`tab-new --background opens the current tab without activating it ${flags.join(' ')}`, async ({}) => {
+    expect((await runCli(['open', 'data:text/html,<title>first</title>', ...flags])).exitCode).toBe(0);
+    const opened = await runCli(['tab-new', `data:text/html,<title>back</title><button onclick="document.title='clicked'">go</button>`, '--background']);
+    expect(opened.exitCode, opened.output + opened.error).toBe(0);
+    expect(opened.output).toContain('### Snapshot');
+    expect((await runCli(['click', 'button'])).exitCode).toBe(0);
+    expect((await runCli(['title'])).output).toBe('clicked');
+    expect((await runCli(['tab-list'])).output).toMatch(/- 0: \[first\].*\n- 1: \(current\) \[clicked\]/);
+
+    // Activation is held back for that one selection only.
+    expect((await runCli(['tab-select', '0'])).exitCode).toBe(0);
+    expect((await runCli(['tab-select', '1'])).exitCode).toBe(0);
+    expect(await runCli(['run-code', 'async page => Object.hasOwn(page, "bringToFront")', '--raw'])).toEqual(expect.objectContaining({ output: 'false' }));
+
+    const refused = await runCli(['tab-new', '--background', '--isolated-context=x']);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.error).toContain('cannot be combined');
+    expect((await runCli(['close'])).exitCode).toBe(0);
+  });
+}

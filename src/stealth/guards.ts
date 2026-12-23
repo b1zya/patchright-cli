@@ -20,6 +20,7 @@
 // route is `unrouteAll()` inside run-code, which is refused here.
 
 import fs from 'fs';
+import path from 'path';
 
 import { interactiveSnapshotRewrite } from '../commands/interactiveSnapshot';
 import { humanizeRewrite } from '../humanize';
@@ -28,7 +29,7 @@ import { leak, notice } from './warnings';
 
 import type { MinimistArgs } from '../args';
 import type { CommandContext, GuardResult } from './index';
-import type { Warning } from '../output';
+import type { Output, Warning } from '../output';
 
 export { locatorExpression } from './locator';
 
@@ -41,12 +42,25 @@ export function isFunctionSource(expression: string): boolean {
   return functionSource.test(expression);
 }
 
-// eval --main-world: patchright evaluates in an isolated world by default; the fourth
-// argument of evaluate() selects the page main world.
+// eval --main-world: patchright evaluates in an isolated world by default; the isolatedContext
+// option of evaluate() selects the page main world (a fourth positional argument before 1.66).
 export function mainWorldEvalCode(expression: string, target?: string): string {
   const receiver = target ? locatorExpression(target) : 'page';
   const pageFunction = isFunctionSource(expression) ? expression : JSON.stringify(expression);
-  return `async page => {\n  return await ${receiver}.evaluate(${pageFunction}, undefined, undefined, false);\n}`;
+  return `async page => {\n  return await ${receiver}.evaluate(${pageFunction}, undefined, { isolatedContext: false });\n}`;
+}
+
+// Writes what `eval --filename` of the daemon would: indented JSON, or `undefined`.
+function saveEvalResult(filename: string, output: Output, cwd: string): (text: string) => void {
+  return text => {
+    const value = output.json ? JSON.parse(text).result : text;
+    const body = value ? JSON.stringify(JSON.parse(value), null, 2) : 'undefined';
+    const file = path.resolve(cwd, filename);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body);
+    const link = `- [Evaluation result](${filename})`;
+    output.toolResult(output.json ? JSON.stringify({ result: link }, null, 2) : link);
+  };
 }
 
 // resize in a headed session: change the real window instead of emulating a viewport.
@@ -92,12 +106,20 @@ function runCodeSource(args: MinimistArgs, cwd: string): string {
   const file = args.filename;
   if (typeof file === 'string' && file) {
     try {
-      return fs.readFileSync(require('path').resolve(cwd, file), 'utf8');
+      return fs.readFileSync(path.resolve(cwd, file), 'utf8');
     } catch {
       return '';
     }
   }
   return '';
+}
+
+function isLoopbackUrl(value: string): boolean {
+  try {
+    return /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/.test(new URL(value).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function sessionIsHeaded(ctx: CommandContext): boolean | undefined {
@@ -152,11 +174,16 @@ function guardCommandInner(name: string, args: MinimistArgs, ctx: CommandContext
       const expression = args._[1];
       if (typeof expression !== 'string' || !expression)
         return { kind: 'deny', message: 'eval --main-world needs an expression' };
+      // run-code always answers in JSON; it has no plain-string output to map --format=string to.
+      if (args.format === 'string')
+        return { kind: 'deny', message: 'eval --main-world returns JSON; --format=string works only in the isolated world (without --main-world)' };
       const target = typeof args._[2] === 'string' ? args._[2] : undefined;
       const rewritten: MinimistArgs = { _: ['run-code', mainWorldEvalCode(expression, target)] };
-      if (typeof args.filename === 'string')
-        rewritten.filename = args.filename;
-      return { kind: 'rewrite', args: rewritten, raw: true, warnings: [leak('main-world-eval')] };
+      const warnings = [leak('main-world-eval')];
+      // run-code's own --filename is the script to run, so the client saves the result itself.
+      if (typeof args.filename === 'string' && args.filename)
+        return { kind: 'rewrite', args: rewritten, raw: true, silent: true, onResult: saveEvalResult(args.filename, ctx.output, process.cwd()), warnings };
+      return { kind: 'rewrite', args: rewritten, raw: true, warnings };
     }
     case 'resize': {
       const width = Number(args._[1]);
@@ -179,12 +206,19 @@ function guardCommandInner(name: string, args: MinimistArgs, ctx: CommandContext
       const warnings = [leak('route-cache')];
       if (ctx.userConfig.browser?.initScript?.length)
         warnings.push(leak('route-shadows-init'));
+      const mocked = ['abort', 'status', 'body', 'body-file'].some(flag => args[flag] !== undefined);
+      // route.fetch() goes through Node's HTTP stack. A local override never reaches the site.
+      if ((args.upstream !== undefined && !isLoopbackUrl(String(args.upstream))) || (args.upstream === undefined && args['allow-origin'] !== undefined && !mocked))
+        warnings.push(leak('route-fetch'));
       return { kind: 'allow', warnings };
     }
     case 'snapshot':
       return args.interactive ? interactiveSnapshotRewrite(args, ctx.output, process.cwd()) : { kind: 'allow' };
     case 'highlight':
       return args.hide ? { kind: 'allow' } : { kind: 'allow', warnings: [leak('highlight-dom')] };
+    // --cursor draws the pointer in the same page overlay as video-show-actions.
+    case 'video-start':
+      return args.cursor ? { kind: 'allow', warnings: [leak('highlight-dom')] } : { kind: 'allow' };
     case 'video-show-actions':
       return { kind: 'allow', warnings: [leak('highlight-dom')] };
     // The recorder exposes `__pw_recorder` on the page main world and keeps an overlay element

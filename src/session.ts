@@ -28,6 +28,7 @@ import path from 'path';
 import { cliDaemonPath } from './core';
 import { coreProcessEnv } from './daemonEnv';
 import { compareSemver, SocketConnection } from './socketConnection';
+import { isSessionProfileDir } from './stealth/browsers';
 
 import type { SessionConfig, ClientInfo, SessionFile } from './registry';
 import type { MinimistArgs } from './args';
@@ -58,8 +59,12 @@ export class Session {
     this._sessionFile = sessionFile;
   }
 
+  // Stricter than upstream, which accepts any older daemon: our run-code snippets are written
+  // against the API of the installed patchright-core, and an older one can misread them without
+  // an error (before 1.66 `isolatedContext: false` was ignored: main-world reads came back empty).
   isCompatible(clientInfo: ClientInfo): boolean {
-    return compareSemver(clientInfo.version, this.config.version) >= 0;
+    const minor = (version: string) => version.split('.').slice(0, 2).join('.');
+    return minor(clientInfo.version) === minor(this.config.version) && compareSemver(clientInfo.version, this.config.version) >= 0;
   }
 
   async run(clientInfo: ClientInfo, args: MinimistArgs, options?: { raw?: boolean, json?: boolean }): Promise<RunResult> {
@@ -82,8 +87,9 @@ export class Session {
   async deleteData(): Promise<{ existed: boolean, deletedUserDataDir: boolean }> {
     await this.stop();
 
+    const browserToken = this.config.browser.launchOptions.channel ?? this.config.browser.browserName;
     const dataDirs = await fs.promises.readdir(this._sessionFile.daemonDir).catch(() => []);
-    const matchingEntries = dataDirs.filter(file => file === `${this.name}.session` || file.startsWith(`ud-${this.name}-`));
+    const matchingEntries = dataDirs.filter(file => file === `${this.name}.session` || isSessionProfileDir(file, this.name, browserToken));
     if (matchingEntries.length === 0)
       return { existed: false, deletedUserDataDir: false };
 

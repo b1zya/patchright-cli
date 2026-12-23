@@ -98,6 +98,7 @@ export interface Output {
   errorDetachNotAttached(session: string): never;
   errorBrowserNotOpenForTool(session: string): never;
   errorAttachNoTarget(): never;
+  errorAttachToChannel(message: string, channelSessions: ChannelSession[]): never;
   errorInstallGlobalRequiresSkills(): never;
 
   list(data: ListData): void;
@@ -182,6 +183,16 @@ export class TextOutput implements Output {
     return process.exit(1);
   }
 
+  errorAttachToChannel(message: string, channelSessions: ChannelSession[]): never {
+    console.error(`Error: ${message.trimEnd()}`);
+    if (channelSessions.length) {
+      console.error('');
+      console.error(renderChannelSessions(channelSessions));
+    }
+    // eslint-disable-next-line no-restricted-syntax
+    return processExit(1);
+  }
+
   errorInstallGlobalRequiresSkills(): never {
     console.error(`Error: --global requires --skills`);
     // eslint-disable-next-line no-restricted-syntax
@@ -243,9 +254,7 @@ export class TextOutput implements Output {
 
     if (channelSessions?.length) {
       console.log('');
-      console.log('### Browsers available to attach via CDP');
-      for (const session of channelSessions)
-        console.log(renderChannelSession(session));
+      console.log(renderChannelSessions(channelSessions));
     }
   }
 
@@ -392,6 +401,12 @@ export class JsonOutput implements Output {
     return process.exit(1);
   }
 
+  errorAttachToChannel(message: string, channelSessions: ChannelSession[]): never {
+    this._emit({ isError: true, error: message, channelSessions });
+    // eslint-disable-next-line no-restricted-syntax
+    return processExit(1);
+  }
+
   errorInstallGlobalRequiresSkills(): never {
     this._emit({ isError: true, error: `--global requires --skills` });
     // eslint-disable-next-line no-restricted-syntax
@@ -512,6 +527,10 @@ function renderServer(server: BrowserDescriptor): string {
     lines.push(`  - data-dir: <in-memory>`);
   lines.push(`  - run \`patchright-cli attach "${server.title}"\` to attach`);
   return lines.join('\n');
+}
+
+function renderChannelSessions(channelSessions: ChannelSession[]): string {
+  return ['### Browsers available to attach via CDP', ...channelSessions.map(renderChannelSession)].join('\n');
 }
 
 function renderChannelSession(session: ChannelSession): string {

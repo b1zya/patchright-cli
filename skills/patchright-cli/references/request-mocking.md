@@ -4,7 +4,7 @@ Intercept, mock, modify and block network requests.
 
 ## What it costs on protected pages
 
-Patchright already intercepts every request (that is how it injects scripts), so a route adds no new protocol leak. It does change what the site observes: while any route is installed the browser cache is disabled (`route-cache`), a mocked response is a different response, and a route matching documents shadows init-script injection when init scripts are configured (`route-shadows-init`). Mock narrowly (`**/api/users`, not `**/*`) and remove routes when done. `--remove-header=cookie` logs the identity out of everything it matches.
+Patchright already intercepts every request (that is how it injects scripts), so a route adds no new protocol leak. It does change what the site observes: while any route is installed the browser cache is disabled (`route-cache`), a mocked response is a different response, and a route matching documents shadows init-script injection when init scripts are configured (`route-shadows-init`). Mock narrowly (`**/api/users`, not `**/*`) and remove routes when done. `--upstream=<remote url>` and `--allow-origin` on a real response make the daemon fetch it from Node, so the server sees a TLS fingerprint that is not Chrome's (`route-fetch`); keep them to your own sites, or point `--upstream` at localhost. `--remove-header=cookie` logs the identity out of everything it matches.
 
 ## Route commands
 
@@ -13,10 +13,17 @@ patchright-cli route "**/*.jpg" --status=404
 patchright-cli route "**/api/users" --body='[{"id":1,"name":"Alice"}]' --content-type=application/json
 patchright-cli route "**/api/data" --body='{"ok":true}' --header="X-Custom: value"
 patchright-cli route "**/api/*" --remove-header=x-debug
-patchright-cli route-list
+patchright-cli route "**/api/users" --body-file=users.json          # content type follows the extension
+patchright-cli route "**/analytics/**" --abort                      # or --abort=timedout
+patchright-cli route "**/api/**" --resource-type=fetch --status=500 # other resource types continue
+patchright-cli route "https://cdn.example.com/app.js" --upstream=http://localhost:3000/app.js
+patchright-cli route "https://api.example.com/**" --allow-origin="*"
+patchright-cli route-list         # with hit counts and last errors
 patchright-cli unroute "**/*.jpg"
 patchright-cli unroute            # removes every route installed with `route`
 ```
+
+`--abort`, `--body`, `--body-file` and `--upstream` are mutually exclusive. Abort codes include `failed` (default), `timedout`, `connectionrefused`, `connectionreset`, `internetdisconnected`, `namenotresolved`, `blockedbyclient`.
 
 `unroute` only removes routes you installed; Patchright's own injection route is untouched. In `run-code`, use `page.unroute(pattern, handler)` — `unrouteAll()` is refused because it would remove the injection route.
 
@@ -60,7 +67,7 @@ patchright-cli run-code "async page => {
 ### Simulate failures and slow networks
 
 ```bash
-patchright-cli run-code "async page => page.route('**/api/offline', route => route.abort('internetdisconnected'))"
+patchright-cli route "**/api/offline" --abort=internetdisconnected
 patchright-cli run-code "async page => {
   await page.route('**/api/slow', async route => {
     await new Promise(r => setTimeout(r, 3000));

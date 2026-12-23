@@ -19,6 +19,7 @@ import { test, expect } from 'patchright/test';
 
 import { isProfileName, profileHolders, resolveProfileDir } from '../../src/commands/profiles';
 import { namedProfilesDir } from '../../src/paths';
+import { isSessionProfileDir } from '../../src/stealth/browsers';
 
 import type { Registry, SessionFile } from '../../src/registry';
 
@@ -41,4 +42,13 @@ test('a profile is held by the live sessions, in any workspace, that run on its 
   ]) } as unknown as Registry;
   const holders = await profileHolders(registry, dir, async e => e.config.name !== 'closed');
   expect(holders.map(h => h.session)).toEqual(['one', 'two']);
+});
+
+test('delete-data takes every profile of the session and none of a neighbour with a longer name', () => {
+  for (const channel of ['chrome', 'chrome-beta', 'msedge', 'msedge-canary', 'chromium', 'custom'])
+    expect(isSessionProfileDir(`ud-shop-${channel}`, 'shop'), channel).toBe(true);
+  for (const entry of ['ud-shop-eu-chrome', 'ud-shop-chrome-msedge', 'ud-shop', 'ud-shopping-chrome', 'shop.session'])
+    expect(isSessionProfileDir(entry, 'shop'), entry).toBe(false);
+  expect(isSessionProfileDir('ud-shop-eu-chrome', 'shop-eu')).toBe(true);
+  expect(isSessionProfileDir('ud-shop-other', 'shop', 'other')).toBe(true);
 });
