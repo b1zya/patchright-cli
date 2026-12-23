@@ -42,7 +42,7 @@ export const consoleCommand: ClientCommand = {
     ctx.output.warn(leak('console-unavailable'));
     let browserLog = '';
     try {
-      browserLog = await ctx.runInSession({ _: ['console', ...ctx.args._.slice(1)], ...(ctx.args.clear ? { clear: true } : {}) }, { raw: true });
+      browserLog = await ctx.runInSession({ _: ['console', ...ctx.args._.slice(1)], ...(ctx.args.clear ? { clear: true } : {}), ...(ctx.args.all ? { all: true } : {}) }, { raw: true });
     } catch {
     }
     const hasEntries = browserLog.trim() && !/no console messages/i.test(browserLog);

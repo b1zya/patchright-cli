@@ -69,6 +69,7 @@ test('detects the shell from environment markers', () => {
 test('detects the agent host and sandbox markers', () => {
   expect(detectHost({ CLAUDECODE: '1' })).toEqual({ name: 'Claude Code', evidence: 'CLAUDECODE=1' });
   expect(detectHost({ CODEX_SANDBOX: 'seatbelt' }).name).toBe('Codex CLI');
+  expect(detectHost({ OPENCODE: '1' }).name).toBe('OpenCode');
   expect(detectHost({ COPILOT_CLI: '1' }).name).toBe('GitHub Copilot CLI');
   expect(detectHost({ TERM_PROGRAM: 'vscode' }).name).toBe('terminal (vscode)');
   expect(detectHost({}).name).toBe('unknown');

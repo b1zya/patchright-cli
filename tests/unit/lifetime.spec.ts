@@ -39,6 +39,7 @@ test('durations: units, bare minutes, and the ways to say never', () => {
 test('agent harnesses are detected from their environment markers; plain terminals are not', () => {
   expect(isAgentHost({ CLAUDECODE: '1' })).toBe(true);
   expect(isAgentHost({ CODEX_SANDBOX: 'seatbelt' })).toBe(true);
+  expect(isAgentHost({ OPENCODE: '1' })).toBe(true);
   expect(isAgentHost({ COPILOT_CLI: '1' })).toBe(true);
   expect(isAgentHost({ TERM_PROGRAM: 'iTerm.app' })).toBe(false);
   expect(isAgentHost({})).toBe(false);

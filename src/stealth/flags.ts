@@ -24,6 +24,9 @@ export type ClientFlag = {
   name: string;
   type: FlagType;
   help: string;
+  // Belongs to this command only: other commands reject it, or have a daemon flag of the same
+  // name that must get through (cookie-delete --domain).
+  local?: boolean;
 };
 
 export type ClientCommandSpec = {
@@ -55,6 +58,8 @@ export const clientFlags: ClientFlag[] = [
   ]),
   { command: 'snapshot', name: 'interactive', type: 'boolean', help: 'only what can be acted on (links, buttons, inputs, clickable elements) plus headings and named landmarks; refs stay valid' },
   { command: 'eval', name: 'main-world', type: 'boolean', help: 'evaluate in the page main world: sees page globals, but is observable by the page' },
+  { command: 'tab-new', name: 'background', type: 'boolean', local: true, help: 'open the tab without raising the browser window or taking the desktop focus; it still becomes the current tab of the session' },
+  { command: 'cookie-clear', name: 'domain', type: 'string', local: true, help: 'only cookies of this domain and its subdomains' },
   { command: 'run-code', name: 'force', type: 'boolean', help: 'run code the safety scan would refuse (Runtime.enable is never allowed)' },
   ...['click', 'dblclick', 'hover', 'drag', 'mousemove', 'mousewheel', 'type', 'fill'].map(command => ({
     command,
@@ -200,4 +205,4 @@ export const clientCommands: ClientCommandSpec[] = [
 // `headed`/`headful` come from the upstream open flag surface (and are read by the launch
 // profile), not from clientFlags; list them so they are stripped before the daemon and
 // accepted on any command (e.g. selftest --headed).
-export const clientOnlyFlagNames: string[] = [...new Set([...clientFlags.map(flag => flag.name), 'headed', 'headful'])];
+export const clientOnlyFlagNames: string[] = [...new Set([...clientFlags.filter(flag => !flag.local).map(flag => flag.name), 'headed', 'headful'])];

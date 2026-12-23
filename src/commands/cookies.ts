@@ -186,4 +186,31 @@ export const cookieImportCommand: ClientCommand = {
   },
 };
 
+// Same match as matchesDomain, evaluated by the browser context.
+export function cookieDomainPattern(domain: string): RegExp {
+  const host = domain.trim().replace(/^\./, '').toLowerCase();
+  if (!/^[^\s/:*]+$/.test(host))
+    throw new Error(`--domain expects a host name such as example.com, got '${domain}'`);
+  return new RegExp(`^\\.?(?:.+\\.)?${host.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}$`, 'i');
+}
+
+export const cookieClearCommand: ClientCommand = {
+  name: 'cookie-clear',
+  // Even an empty --domain stays here: falling through would clear every site.
+  applies: args => args.domain !== undefined,
+  async run(ctx) {
+    const domain = String(ctx.args.domain === true ? '' : ctx.args.domain);
+    const count = await runValue(ctx, `async page => {
+  const context = page.context();
+  const domain = ${cookieDomainPattern(domain)};
+  const count = (await context.cookies()).filter(c => domain.test(c.domain)).length;
+  await context.clearCookies({ domain });
+  return count;
+}`);
+    ctx.output.toolResult(ctx.output.json
+      ? JSON.stringify({ domain, count }, null, 2)
+      : `Cleared ${count} cookie${count === 1 ? '' : 's'} of ${domain} and its subdomains.`);
+  },
+};
+
 export const cookieFileCommands: ClientCommand[] = [cookieExportCommand, cookieImportCommand];

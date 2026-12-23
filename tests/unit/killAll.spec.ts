@@ -16,7 +16,7 @@
 
 import { test, expect } from 'patchright/test';
 
-import { matchDaemonProcess } from '../../src/killAll';
+import { matchDaemonProcess, windowsKillScript } from '../../src/killAll';
 
 test('matches our daemon and dashboard processes', () => {
   expect(matchDaemonProcess('node D:\\proj\\node_modules\\patchright-core\\lib\\entry\\cliDaemon.js default --config=x')).toBe(true);
@@ -32,4 +32,11 @@ test('leaves a playwright-cli daemon alone', () => {
 test('ignores unrelated processes that mention patchright-core', () => {
   expect(matchDaemonProcess('node node_modules/patchright-core/cli.js install chromium')).toBe(false);
   expect(matchDaemonProcess('chrome.exe --user-data-dir=C:\\cache\\patchright-cli\\daemon\\abc\\ud-default-chrome')).toBe(false);
+});
+
+test('the Windows query excludes itself, whose command line contains every marker', () => {
+  const script = windowsKillScript(new Set([7, 8]));
+  expect(matchDaemonProcess(script)).toBe(true);
+  expect(script).toContain('($_.ProcessId -ne $PID) -and ');
+  expect(script).toContain('($_.ProcessId -eq 7 -or $_.ProcessId -eq 8)');
 });

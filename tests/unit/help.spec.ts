@@ -52,7 +52,11 @@ test('client-only flags and commands are documented and parseable', () => {
   expect(open.help).not.toContain('firefox, webkit');
   expect(help.commands.eval.flags['main-world']).toBe('boolean');
   expect(help.commands.attach.flags.extension).toBeUndefined();
-  expect(help.commands.attach.help).not.toContain('--extension');
+  expect(help.commands.attach.help).not.toContain('extension');
+  for (const flag of ['profile-dir-name', 'session-color', 'no-tab-group'])
+    expect(help.commands.attach.flags[flag], flag).toBeUndefined();
+  expect(help.commands.detach.flags['close-tabs']).toBeUndefined();
+  expect(help.commands.detach.help).not.toContain('extension');
   // Upstream's own --idle-timeout (milliseconds, a one-hour default) is replaced by ours.
   for (const command of ['open', 'attach']) {
     expect(help.commands[command].help.match(/^\s{2}--idle-timeout\b/gm), command).toHaveLength(1);

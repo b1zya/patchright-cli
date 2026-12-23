@@ -1,0 +1,14 @@
+{
+  "name": "patchright-cli",
+  "description": "The patchright-cli skill",
+  "owner": {
+    "name": "b1zya"
+  },
+  "plugins": [
+    {
+      "name": "patchright-cli",
+      "source": "./",
+      "description": "Anti-detection browser automation for AI agents: the patchright-cli skill (real Chrome via Patchright). Needs the patchright-cli command installed."
+    }
+  ]
+}

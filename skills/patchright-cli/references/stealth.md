@@ -58,9 +58,10 @@ Anti-bot vendors test each layer over and over; a single inconsistency is enough
 | `viewport-emulation` | MEDIUM | fixed viewport, or `resize` in a headless session |
 | `media-emulation` | LOW | `set-color-scheme`, `set-reduced-motion`, `set-forced-colors`, `set-contrast`, `set-media` |
 | `route-shadows-init` | MEDIUM | a route while init scripts are configured |
+| `route-fetch` | MEDIUM | `route --upstream` to a remote host, or `route --allow-origin` without a mocked body: the request leaves from Node, not Chrome |
 | `init-script-route` | MEDIUM | `run-code` using `addInitScript`/`exposeFunction`/`clock.install` |
 | `run-code-emulation` | MEDIUM | `run-code` using `setViewportSize`, `setUserAgent`, `Emulation.*` |
-| `highlight-dom` | MEDIUM | `highlight`, `video-show-actions` |
+| `highlight-dom` | MEDIUM | `highlight`, `video-show-actions`, `video-start --cursor` |
 | `recorder-injection` | HIGH | `recording-start`: a `__pw_recorder` binding and an overlay element on the page until `recording-stop` |
 | `locale-emulation` | LOW | macOS: locale set through CDP |
 | `route-cache` | LOW | routes disable the browser cache |

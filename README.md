@@ -17,7 +17,7 @@ The command surface is [playwright-cli](https://github.com/microsoft/playwright-
 | humanized input | no | — | no | opt-in Bézier pointer paths and typing cadence |
 | self-test | no | — | no | `selftest`, `selftest --online`, `doctor` |
 
-Because the `patchright-cli` npm name belongs to an unrelated project, this one installs from GitHub.
+Because the `patchright-cli` npm name belongs to an unrelated project, this one installs from its GitHub releases.
 
 ## Requirements
 
@@ -28,20 +28,26 @@ Because the `patchright-cli` npm name belongs to an unrelated project, this one 
 ## Install
 
 ```bash
-npm install -g github:b1zya/patchright-cli
-# or a specific release
-npm install -g github:b1zya/patchright-cli#v0.2.0
+npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.2.0/b1zya-patchright-cli-0.2.0.tgz
 patchright-cli doctor
 ```
 
-Then, in the project an agent will work in:
+npm 12 refuses packages from a URL without `--allow-remote=root`; npm 10 and 11 accept the flag too. For the unreleased `main`, npm 12 can build from git: `npm install -g --allow-git=root github:b1zya/patchright-cli`. npm 10 and 11 cannot (a global git install skips the build tools), so there clone the repository and run `npm ci && npm link`.
 
-```bash
-patchright-cli install --skills          # .claude/skills/patchright-cli
-patchright-cli install --skills=agents   # .agents/skills/patchright-cli
-```
+### Set up your agent
 
-Each GitHub release also carries the npm tarball as an asset for installs that must not run `prepare`.
+The command above installs the CLI; the skill teaches the agent to use it. Run one of these in the project the agent works in, or add `--global` to install it for every project:
+
+| agent | command | skill directory |
+|---|---|---|
+| Claude Code | `patchright-cli install --skills` | `.claude/skills` |
+| Codex | `patchright-cli install --skills=codex` | `.agents/skills` |
+| OpenCode | `patchright-cli install --skills=opencode` | `.agents/skills` (it reads `.claude/skills` too) |
+| others that read `SKILL.md` | `patchright-cli install --skills=agents` | `.agents/skills` |
+
+- **Claude Code, as a plugin** instead of a copied skill: `claude plugin marketplace add b1zya/patchright-cli`, then `claude plugin install patchright-cli@patchright-cli`. The CLI still has to be installed.
+- **Codex** runs commands without network access and with writes limited to the workspace by default, so the browser cannot load sites until you allow it: approve the command when asked, or set `network_access = true` under `[sandbox_workspace_write]` in `~/.codex/config.toml`. If the state directory is not writable, set `PATCHRIGHT_CLI_HOME` to a directory in the workspace; `patchright-cli env` reports both.
+- **Chat apps** (ChatGPT, claude.ai): the CLI drives Chrome on the machine it is installed on, so uploading the skill alone is not enough. Use one of the agents above.
 
 ## Quick start
 
@@ -87,7 +93,7 @@ Warnings go to stderr as `[patchright-cli] LeakWarning(<key>): ...`, or into `wa
 | | |
 |---|---|
 | Firefox, WebKit | refused: Patchright patches Chromium only |
-| `attach --extension` | not supported |
+| `attach --extension`, `--cdp=extension://...` | not supported |
 | `console` | `console.*` calls and uncaught exceptions from page scripts are not captured: Patchright never sends `Runtime.enable`; this tool does not re-enable it. Browser-level entries (failed requests, CSP violations) are still listed |
 | page globals in `eval` | isolated world by default; `--main-world` opts in |
 | `pdf` | needs a headless session |
@@ -98,7 +104,7 @@ Warnings go to stderr as `[patchright-cli] LeakWarning(<key>): ...`, or into `wa
 
 ## Sessions and identity
 
-A session nobody comes back to closes itself. The daemon is upstream code and keeps its browser until something sends `close`; an agent that opens a session, finishes and exits never does, and every leaked session keeps a Chrome running at full rate (microsoft/playwright-cli#460). So `open` starts a small watchdog next to the daemon: inside an agent harness (Codex, Claude Code, Copilot, Cursor, Gemini, Aider are recognised from their environment markers) the browser closes after 30 minutes without a command, and as soon as the agent process exits when the harness exposes its pid (`CLAUDE_PID`, or `PATCHRIGHT_CLI_OWNER_PID` for any harness). `--idle-timeout=2h` (or `idleTimeout` in the config) changes the limit, `--idle-timeout=0` and `--no-owner-pid` keep the browser open, `--owner-pid=<pid>` ties it to another process. Outside a harness nothing changes unless asked. The persistent profile survives, so the next `open` is still logged in; `list` shows each session's lifetime and `<session>.watchdog.log` in the state directory says why a browser went away. `kill-all` also stops watchdogs.
+A session nobody comes back to closes itself. The daemon is upstream code and keeps its browser until something sends `close`; an agent that opens a session, finishes and exits never does, and every leaked session keeps a Chrome running at full rate (microsoft/playwright-cli#460). So `open` starts a small watchdog next to the daemon: inside an agent harness (Codex, Claude Code, OpenCode, Copilot, Cursor, Gemini, Aider are recognised from their environment markers) the browser closes after 30 minutes without a command, and as soon as the agent process exits when the harness exposes its pid (`CLAUDE_PID`, or `PATCHRIGHT_CLI_OWNER_PID` for any harness). `--idle-timeout=2h` (or `idleTimeout` in the config) changes the limit, `--idle-timeout=0` and `--no-owner-pid` keep the browser open, `--owner-pid=<pid>` ties it to another process. Outside a harness nothing changes unless asked. The persistent profile survives, so the next `open` is still logged in; `list` shows each session's lifetime and `<session>.watchdog.log` in the state directory says why a browser went away. `kill-all` also stops watchdogs.
 
 A bare `patchright-cli` prints the home view instead of the manual: the live sessions of this workspace (mode, profile, tab count, current page, lifetime) and the next commands, or how to open a browser when none is. It starts nothing, gives each daemon 1.5 s to answer and does not count as activity for the idle timeout; `--json` returns the same as data, `--help` is the manual.
 

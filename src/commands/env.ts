@@ -73,6 +73,7 @@ export function detectHost(env: NodeJS.ProcessEnv): { name: string, evidence: st
     ['CODEX_CI', 'Codex'],
     ['CLAUDECODE', 'Claude Code'],
     ['CLAUDE_CODE', 'Claude Code'],
+    ['OPENCODE', 'OpenCode'],
     ['COPILOT_CLI', 'GitHub Copilot CLI'],
     ['CURSOR_AGENT', 'Cursor'],
     ['GEMINI_CLI', 'Gemini CLI'],

@@ -254,6 +254,9 @@ test('deviations are allowed but warned about', async () => {
 
   await expect(resolve(request({ _: ['open'], browser: 'firefox' }))).rejects.toThrow(/not supported/);
   await expect(resolve(request({ _: ['attach'], extension: true }))).rejects.toThrow(/extension/);
+  await expect(resolve(request({ _: ['attach'], cdp: 'extension://chrome/Default' }, { mode: 'attach' }))).rejects.toThrow(/extension/);
+  await expect(resolve(request({ _: ['open'] }, { userConfig: { browser: { cdpEndpoint: 'extension://chrome' } } }))).rejects.toThrow(/extension/);
+  await expect(resolve(request({ _: ['open'] }, { userConfig: { extension: true } }))).rejects.toThrow(/extension/);
 });
 
 test('proxy: credentials in context options, clean server for launch, webrtc policy, geoip on', async () => {

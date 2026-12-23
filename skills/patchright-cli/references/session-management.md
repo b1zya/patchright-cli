@@ -57,6 +57,8 @@ Rename nothing mid-flow; a new name is a new identity.
 | memory | ~50-150 MB per tab | ~300-500 MB per Chrome |
 | use for | several pages of the same user | different users, different proxies |
 
+In a headed session `tab-new <url> --background` opens the tab without raising the browser window, so the user keeps the keyboard focus. It is still the session's current tab: `click`, `fill` and `screenshot` act on it. `open`, a plain `tab-new` and `tab-select` do raise the window.
+
 ## Concurrent sessions
 
 ```bash
@@ -75,12 +77,13 @@ Each `open` launches a separate Chrome (headless by default; `--headed` adds a w
 ```bash
 # a Chrome started with --remote-debugging-port, or a known channel with remote debugging enabled
 patchright-cli attach --cdp=http://localhost:9222
-patchright-cli attach --cdp=chrome
+patchright-cli attach --cdp=chrome         # its default profile; if it cannot connect, the error lists what is available
+patchright-cli attach --cdp="remote-debugging://chrome?userDataDir=/path/to/data-dir"   # another data directory
 patchright-cli -s=chrome snapshot
 patchright-cli -s=chrome detach            # disconnect; the external browser keeps running
 ```
 
-Attached browsers were launched with somebody else's flags; the tool warns (`cdp-attach`) and cannot vouch for them. Browser servers bound by test runs (`attach <name>`) are listed by `list --all`.
+Attached browsers were launched with somebody else's flags; the tool warns (`cdp-attach`) and cannot vouch for them. Browser servers bound by test runs (`attach <name>`) are listed by `list --all`. The browser extension route (`--extension`, `--cdp=extension://...`) is refused.
 
 ## Where things are stored
 

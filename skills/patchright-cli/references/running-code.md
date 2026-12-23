@@ -11,12 +11,12 @@ patchright-cli run-code --filename=./my-script.js
 
 ## Patchright differences you must know
 
-- **`page.evaluate` runs in an isolated world by default.** Page globals (`window.__STATE__`, framework instances) are invisible there; DOM access works. The fourth argument selects the page main world:
+- **`page.evaluate` runs in an isolated world by default.** Page globals (`window.__STATE__`, framework instances) are invisible there; DOM access works. The `isolatedContext: false` option selects the page main world:
 
   ```bash
-  patchright-cli run-code "async page => page.evaluate(() => window.__INITIAL_STATE__, undefined, undefined, false)"
+  patchright-cli run-code "async page => page.evaluate(() => window.__INITIAL_STATE__, undefined, { isolatedContext: false })"
   # the same for locators
-  patchright-cli run-code "async page => page.locator('#app').evaluate(el => el.__vue_app__ !== undefined, undefined, undefined, false)"
+  patchright-cli run-code "async page => page.locator('#app').evaluate(el => el.__vue_app__ !== undefined, undefined, { isolatedContext: false })"
   ```
 
   `eval --main-world` is the shorthand for expressions.
@@ -81,7 +81,7 @@ patchright-cli run-code "async page => {
 ## Reading application state
 
 ```bash
-patchright-cli --raw run-code "async page => page.evaluate(() => JSON.stringify(window.__APP__.cart), undefined, undefined, false)"
+patchright-cli --raw run-code "async page => page.evaluate(() => JSON.stringify(window.__APP__.cart), undefined, { isolatedContext: false })"
 ```
 
 ## Multiple pages and contexts

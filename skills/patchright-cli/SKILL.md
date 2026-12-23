@@ -30,9 +30,9 @@ patchright-cli drives a real Google Chrome through Patchright, a browser driver 
 | assume `eval` sees page globals | `eval` runs in an isolated world by default | add `--main-world` when you need `window.*` of the page |
 | `run-code` with `unrouteAll()` or `Runtime.enable` | refused: they break the stealth patches | unroute specific patterns; never re-enable Runtime |
 | `resize`, `--device`, `--mobile`, `--locale`/`--timezone` by hand on protected pages | detectable emulation, or a mismatch with the IP | only when the task needs it; expect a warning |
-| `attach --extension` | not supported | `attach --cdp=...` (your browser, your leaks) |
+| `attach --extension`, `--cdp=extension://...` | not supported | `attach --cdp=...` (your browser, your leaks) |
 | `pdf` on a headed session | needs headless Chromium | the default headless session, `screenshot`, or a throwaway `open --headless --isolated` |
-| `highlight`, `video-show-actions`, `show --annotate` on protected pages | they inject DOM the page can observe | use them on your own pages |
+| `highlight`, `video-show-actions`, `video-start --cursor`, `show --annotate` on protected pages | they inject DOM the page can observe | use them on your own pages |
 | `recording-start` on protected pages | the recorder adds a `__pw_recorder` binding to the page main world and an overlay element, on every page, until `recording-stop` | record on your own pages; drive a protected site with the normal commands |
 | mix proxies inside one session, or `state-load` another identity's state | burns the identity | one session = one identity = one proxy |
 | solve or repeatedly click CAPTCHAs / challenges | detectable and outside the tool's scope | wait, re-snapshot, report to the user |
@@ -200,6 +200,7 @@ patchright-cli find --regex "/sign (in|up)/i"
 # isolated world (default): DOM reads, no page globals
 patchright-cli eval "document.title"
 patchright-cli eval "el => el.getAttribute('data-testid')" e5
+patchright-cli eval "document.body.innerText" --format=string --filename=page.txt   # plain text, not JSON; isolated world only
 # page main world: application state, window.* globals (function or bare expression)
 patchright-cli eval --main-world "() => window.__APP_STATE__"
 patchright-cli --raw eval --main-world "JSON.stringify(window.__APP_STATE__.cart)"
@@ -246,7 +247,7 @@ patchright-cli mousedown right         # mousedown ; mouseup ; mousewheel 0 100
 patchright-cli screenshot
 patchright-cli screenshot e5
 patchright-cli screenshot --filename=page.png
-patchright-cli screenshot --hires
+patchright-cli screenshot --hires        # --full-page ; --omit-background for a transparent png or webp
 # pdf needs a headless session (see the contract)
 patchright-cli pdf --filename=page.pdf
 ```
@@ -255,13 +256,16 @@ patchright-cli pdf --filename=page.pdf
 
 ```bash
 patchright-cli tab-new https://example.com/page   # tab-list ; tab-select 0 ; tab-close 2
+# headed session while the user works in another window: does not raise the browser (tab-select does)
+patchright-cli tab-new https://example.com/page --background
 ```
 
 ### Storage
 
 ```bash
 patchright-cli state-save auth.json               # state-load auth.json restores it
-patchright-cli cookie-list --domain=example.com   # cookie-get NAME ; cookie-delete NAME ; cookie-clear
+patchright-cli cookie-list --domain=example.com   # cookie-get NAME ; cookie-delete NAME --domain=example.com ; cookie-clear (every site)
+patchright-cli cookie-clear --domain=example.com  # one site and its subdomains; other logins stay
 patchright-cli cookie-set session_id abc123 --domain=example.com --httpOnly --secure
 # cookies from a browser extension export or a cookies.txt; export as json or netscape (the files are credentials)
 patchright-cli cookie-import ./cookies.txt --domain=example.com
@@ -275,14 +279,14 @@ State files are bound to the identity that produced them; do not load them into 
 ### Network
 
 ```bash
-patchright-cli requests
+patchright-cli requests                 # since the last navigation; --all for the whole session
 patchright-cli request 5
 patchright-cli request-headers 5
 patchright-cli request-body 5
 patchright-cli response-headers 5
 patchright-cli response-body 5
 # mocking changes what the site observes and disables the browser cache while active
-patchright-cli route "**/*.jpg" --status=404
+patchright-cli route "**/*.jpg" --status=404      # --abort ; --resource-type=fetch ; --body-file=mock.json
 patchright-cli route "https://api.example.com/**" --body='{"mock": true}'
 patchright-cli route-list
 patchright-cli unroute "**/*.jpg"
@@ -442,9 +446,9 @@ If the snapshot shows "Checking your browser", "Verify you are human", a Turnsti
 ## Installation
 
 ```bash
-npm install -g github:b1zya/patchright-cli
+npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.2.0/b1zya-patchright-cli-0.2.0.tgz
 patchright-cli doctor
-patchright-cli install --skills
+patchright-cli install --skills   # .claude/skills ; --skills=agents for .agents/skills ; --global for every project
 ```
 
 Requires Node.js 22+ and Google Chrome (or Microsoft Edge). Headless (the default) needs no display; `--headed` needs one (Linux: `xvfb-run -a`). Platform notes for Linux, Windows and macOS (displays, permissions, Gatekeeper, console windows) are in [references/platforms.md](references/platforms.md).

@@ -108,9 +108,10 @@ export type SkillTarget = 'claude' | 'agents';
 export function parseSkillTarget(value: unknown): SkillTarget {
   if (value === true || value === 'claude' || value === undefined)
     return 'claude';
-  if (value === 'agents')
+  // Codex and OpenCode both read the shared .agents/skills directory.
+  if (value === 'agents' || value === 'codex' || value === 'opencode')
     return 'agents';
-  throw new Error(`Unknown skills target '${value}'; use --skills or --skills=agents`);
+  throw new Error(`Unknown skills target '${value}'; use --skills or --skills=agents (codex and opencode mean agents)`);
 }
 
 export function skillInstallDir(target: SkillTarget, root: string): string {

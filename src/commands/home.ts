@@ -34,7 +34,7 @@ export type HomeTab = { index: number, title: string, url: string };
 
 export type HomeSession = {
   name: string;
-  // open: answered `tab-list`; busy: did not answer in time; incompatible: started by a newer
+  // open: answered `tab-list`; busy: did not answer in time; incompatible: started by another
   // client than this one, which refuses to drive it (`open` restarts it).
   status: 'open' | 'busy' | 'incompatible';
   headed?: boolean;
@@ -149,7 +149,7 @@ export function homeHints(sessions: HomeSession[]): HomeHint[] {
   }
   const incompatible = sessions.find(s => s.status === 'incompatible');
   if (incompatible)
-    hints.push({ command: `patchright-cli${sessionFlag(incompatible.name)} open`, why: `restart '${incompatible.name}', started by a newer patchright-cli` });
+    hints.push({ command: `patchright-cli${sessionFlag(incompatible.name)} open`, why: `restart '${incompatible.name}', started by another version of patchright-cli` });
   hints.push({ command: 'patchright-cli list --all', why: 'sessions in every workspace' });
   hints.push({ command: 'patchright-cli --help', why: 'all commands; <command> --help for one' });
   return hints;
@@ -171,7 +171,7 @@ function describeSession(session: HomeSession): string[] {
   if (session.profile)
     parts.push(`profile ${session.profile}`);
   if (session.status === 'incompatible') {
-    parts.push('started by a newer patchright-cli; open restarts it');
+    parts.push('started by another version of patchright-cli; open restarts it');
   } else if (session.status === 'busy') {
     parts.push(`busy (no answer within ${homeProbeTimeoutMs / 1000} s)`);
   } else {

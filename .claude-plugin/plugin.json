@@ -1,0 +1,10 @@
+{
+  "name": "patchright-cli",
+  "description": "Anti-detection browser automation for AI agents: the patchright-cli skill (real Chrome via Patchright). Needs the patchright-cli command installed.",
+  "author": {
+    "name": "b1zya"
+  },
+  "homepage": "https://github.com/b1zya/patchright-cli",
+  "repository": "https://github.com/b1zya/patchright-cli",
+  "license": "Apache-2.0"
+}

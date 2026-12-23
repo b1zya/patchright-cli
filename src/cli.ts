@@ -104,7 +104,7 @@ function fetchLatestVersion(): Promise<string | undefined> {
 function printNotice(current: string, latest: string) {
   process.stderr.write('\n' + frame([
     `Update available for ${packageJSON.name}: ${current} → ${latest}`,
-    `Run \`npm install -g github:b1zya/patchright-cli#v${latest}\` to update.`,
+    `Run \`npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v${latest}/b1zya-patchright-cli-${latest}.tgz\` to update.`,
   ]) + '\n');
 }
 

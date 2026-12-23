@@ -71,6 +71,19 @@ test('the warning catalog is documented in the stealth reference', () => {
     expect(stealth, key).toContain(`\`${key}\``);
 });
 
+test('the documented install URL is the release of this version', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  for (const text of [readme, skill])
+    expect(text).toContain(`npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v${version}/b1zya-patchright-cli-${version}.tgz`);
+});
+
+test('the plugin marketplace points at the bundled skill', () => {
+  const read = (file: string) => JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', file), 'utf8'));
+  const [plugin] = read('marketplace.json').plugins;
+  expect(plugin).toEqual(expect.objectContaining({ name: read('plugin.json').name, source: './' }));
+  expect(fs.existsSync(path.join(root, plugin.source, 'skills', plugin.name, 'SKILL.md'))).toBe(true);
+});
+
 test('README only names commands that exist', () => {
   const help = loadHelp();
   const mentioned = [...readme.matchAll(/patchright-cli ([a-z][a-z-]+)/g)].map(m => m[1]).filter(name => !name.startsWith('-'));

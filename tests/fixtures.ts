@@ -48,7 +48,7 @@ export async function runCli(args: string[], env: Record<string, string> = {}, c
         // The tests may themselves run inside an agent harness; the CLI must not see its
         // markers (session lifetime defaults, host hints) unless a test sets them.
         CLAUDECODE: '', CLAUDE_CODE: '', CLAUDE_PID: '', PATCHRIGHT_CLI_OWNER_PID: '',
-        CODEX_SANDBOX: '', CODEX_SANDBOX_NETWORK_DISABLED: '', CODEX_CI: '', COPILOT_CLI: '', CURSOR_AGENT: '', GEMINI_CLI: '', AIDER_MODEL: '',
+        CODEX_SANDBOX: '', CODEX_SANDBOX_NETWORK_DISABLED: '', CODEX_CI: '', OPENCODE: '', COPILOT_CLI: '', CURSOR_AGENT: '', GEMINI_CLI: '', AIDER_MODEL: '',
         ...env,
       },
       cwd: cwd ?? test.info().outputPath(),
