@@ -4,12 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### Changed
-- Development toolchain: TypeScript 7 (the native compiler; `tsconfig.json` uses `module: preserve`, since esbuild bundles and TypeScript only type-checks), esbuild 0.28, `@types/node` 26.
-
-### Stealth
-- Headless sessions no longer present Chrome's headless screen of 800x600 with no taskbar. With a display, the screen is the host's primary monitor (size, work area, scale), measured without a window, and the window fills its work area, so the screen, the available screen and the outer window match a maximized headed window of the same machine. Without a display (a server, an SSH or service session) a common desktop of the platform stands in, with a `headless-screen` note. `--window-size`, `--screen-info` through `--extra-arg`, `--device` and `--mobile` keep their own values.
-- Headless sessions keep Chrome's scrollbars: Playwright's `--hide-scrollbars` made them 0 px wide where Chrome on Windows draws 15.
+## [0.3.0] - 2026-12-23
 
 ### Added
 - A bare `patchright-cli` prints the home view instead of the manual: the live sessions of this workspace (mode, profile, tab count, current page, lifetime) and the commands to run next, or how to open a browser when none is; `--json` gives the same as data and `--help` is still the manual. It starts nothing, gives each daemon 1.5 s to answer and does not count as activity for the idle timeout.
@@ -29,6 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A negated flag (`--no-<flag>`) is accepted whenever the command declares `no-<flag>` (upstream).
 
 ### Changed
+- Development toolchain: TypeScript 7 (the native compiler; `tsconfig.json` uses `module: preserve`, since esbuild bundles and TypeScript only type-checks), esbuild 0.28, `@types/node` 26.
 - Node.js 22 or newer is required: Node 20 reached end of life in April 2026. CI tests the two supported LTS lines, 22 and 24, and the workflows use the action releases that run on Node 24 (`checkout`, `setup-node` and `upload-artifact` v7, `download-artifact` v8).
 
 ### Fixed
@@ -48,8 +44,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - Upstream workflows: the pull request they open can be merged. CI ran as a reusable call, which puts its checks on the `main` commit of the triggering run under `test / ...`, and a pull request opened with the workflow token starts no CI of its own, so the PR head had no checks and the `main` ruleset blocked it, the automatic merge of a `safe` roll included. The workflows now dispatch `ci.yml` on the branch and wait for it; the checks land on the PR head under the required names.
 - `npm pack` from a working tree no longer picks up the ignored `skills/patchright-cli-workspace/` evaluation runs: `files` names `skills/patchright-cli` instead of `skills`. Release tarballs, built from a clean checkout, are unchanged.
 
+### Stealth
+- Headless sessions no longer present Chrome's headless screen of 800x600 with no taskbar. With a display, the screen is the host's primary monitor (size, work area, scale), measured without a window, and the window fills its work area, so the screen, the available screen and the outer window match a maximized headed window of the same machine. Without a display (a server, an SSH or service session) a common desktop of the platform stands in, with a `headless-screen` note. `--window-size`, `--screen-info` through `--extra-arg`, `--device` and `--mobile` keep their own values.
+- Headless sessions keep Chrome's scrollbars: Playwright's `--hide-scrollbars` made them 0 px wide where Chrome on Windows draws 15.
+
 ### Upstream
 - `patchright-core` 1.64.3 -> 1.66.1 (Playwright v1.66.1 sources; patchright reworked its page, frame and network patches). New with the daemon: `route --abort`, `--resource-type`, `--body-file`, `--allow-origin` and `--upstream`, `eval --format`, `screenshot --omit-background`, `cookie-delete --domain/--path`, `requests --all`, `console --all`, and `attach --cdp=remote-debugging://<channel>?userDataDir=<path>`; an attach to a channel that fails lists the browsers that are available. Adapted rather than taken as is: the flags that need the browser extension are hidden and `--cdp=extension://` is refused like `--extension`; `route` warns with the new `route-fetch` when the response would be fetched by Node, whose TLS fingerprint is not Chrome's; `eval --main-world --format=string` is refused instead of being ignored. In your own `run-code`, the page main world is now selected with `evaluate(fn, arg, { isolatedContext: false })`; the fourth positional argument of earlier patchright versions fails with "Too many arguments".
+- `patchright-core` 1.64.1 -> 1.64.3.
 - `patchright-core` 1.63.0 -> 1.64.1 (Playwright v1.64.1 sources; patchright fixed a request listener leak and a crash retry loop, no stealth change). The automatic roll was blocked on 11 conflicts: upstream replaced `process.exit` with its internal `processExit` on the same lines as the product rename and our error messages. The client keeps the upstream call sites through a local `processExit` (`src/bootstrap.ts`) instead of requiring patchright-core's bootstrap and its startup side effects.
 - `patchright-core` 1.62.3 -> 1.63.0 (Playwright v1.63.0 sources; patchright fixed closed shadow roots and a negative nth selector boundary). The client layer was ported by hand: upstream rewrote `install` around its own `--init-workspace`, which we deliberately do not spawn, and touched the same lines as the product rename, our activity watchdog and the daemon environment. `npm run roll` gained `--resolved` for exactly this case: a conflict where our side stays never merges cleanly on a rerun, because the base only moves once the roll lands.
 

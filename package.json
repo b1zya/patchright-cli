@@ -1,6 +1,6 @@
 {
   "name": "@b1zya/patchright-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Anti-detection browser CLI for AI agents: patchright-core daemon driven by a stealth-first client",
   "repository": {
     "type": "git",
