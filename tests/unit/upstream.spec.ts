@@ -23,7 +23,7 @@ import {
   candidatePlaywrightVersions, classifyRoll, forkedFiles, matchPlaywrightVersion, mergeThreeWay, playwrightCliFiles, readVersions,
   root, semverGreater, sha256, vendorHashes,
 } from '../../scripts/upstream/lib';
-import { classifyPlaywrightCli } from '../../scripts/watch-playwright-cli';
+import { appliesTracking, classifyPlaywrightCli } from '../../scripts/watch-playwright-cli';
 
 import type { FileMerge, RollAnalysis } from '../../scripts/upstream/lib';
 
@@ -106,6 +106,13 @@ test('playwright-cli verdicts: safe when only unused files changed, review for r
   expect(classifyPlaywrightCli([merge('integration.spec.ts', 'clean')], []).classification).toBe('review');
   expect(classifyPlaywrightCli([merge('integration.spec.ts', 'unchanged')], [{ file: 'README.md' }]).classification).toBe('review');
   expect(classifyPlaywrightCli([merge('integration.spec.ts', 'conflict', 1)], []).classification).toBe('blocked');
+});
+
+test('a blocked playwright-cli merge is applied only as hand-resolved', () => {
+  expect(appliesTracking('blocked', { apply: true, resolved: false })).toBe(false);
+  expect(appliesTracking('blocked', { apply: true, resolved: true })).toBe(true);
+  expect(appliesTracking('blocked', { apply: false, resolved: true })).toBe(false);
+  expect(appliesTracking('review', { apply: true, resolved: false })).toBe(true);
 });
 
 test('versions.json records the upstream the checkout is based on, and vendor/ is pristine (hashes match)', () => {

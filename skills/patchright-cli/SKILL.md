@@ -203,7 +203,7 @@ patchright-cli eval "el => el.getAttribute('data-testid')" e5
 patchright-cli eval "document.body.innerText" --format=string --filename=page.txt   # plain text, not JSON; isolated world only
 # page main world: application state, window.* globals (function or bare expression)
 patchright-cli eval --main-world "() => window.__APP_STATE__"
-patchright-cli --raw eval --main-world "JSON.stringify(window.__APP_STATE__.cart)"
+patchright-cli --raw eval --main-world "window.__APP_STATE__.cart"
 patchright-cli dialog-accept
 patchright-cli dialog-accept "confirmation text"
 patchright-cli dialog-dismiss
@@ -357,10 +357,10 @@ patchright-cli tray
 
 ## Raw and JSON output
 
-`--raw` strips page status, generated code and snapshot sections and returns only the result value; warnings still go to stderr. `--json` wraps every reply as JSON and adds `warnings` when there are any.
+`--raw` strips page status, generated code and snapshot sections and returns only the result value; warnings still go to stderr. `--json` wraps every reply as JSON and adds `warnings` when there are any. The result of `eval` is JSON already; `JSON.stringify` in the expression would encode it twice.
 
 ```bash
-patchright-cli --raw eval "JSON.stringify([...document.querySelectorAll('a')].map(a => a.href))" > links.json
+patchright-cli --raw eval "[...document.querySelectorAll('a')].map(a => a.href)" > links.json
 patchright-cli --raw snapshot > before.yml
 TOKEN=$(patchright-cli --raw cookie-get session_id)
 patchright-cli list --json

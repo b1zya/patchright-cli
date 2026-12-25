@@ -106,7 +106,7 @@ patchright-cli tracing-stop
 
 | Feature | Trace | Video | Screenshot |
 |---------|-------|-------|------------|
-| **Format** | .trace file | .webm video | .png/.jpeg image |
+| **Format** | .trace file | .webm or .mp4 video | .png/.jpeg image |
 | **DOM inspection** | Yes | No | No |
 | **Network details** | Yes | No | No |
 | **Step-by-step replay** | Yes | Continuous | Single frame |

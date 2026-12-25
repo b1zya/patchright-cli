@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Skill: the `--raw eval` examples no longer wrap the value in `JSON.stringify`. The result is JSON already, so `links.json` held one quoted string instead of an array.
+- Skill: `video-start` without a file name records an `.mp4` (AV1), not WebM; the extension selects the format.
+
+### Upstream
+- microsoft/playwright-cli tracked at e21cc1f. Its `install --skills` now defaults to `.agents/skills`; ours keeps `.claude/skills` as the default, with `--skills=agents` for the other. Snapshot revisions and change lists need Playwright 1.67 and come with a later core roll.
+- `npm run watch:playwright-cli -- --apply --resolved` finishes an update whose conflicts were ported by hand, as `npm run roll` already could.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
