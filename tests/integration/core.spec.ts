@@ -71,10 +71,18 @@ test('warns when installed skill is out of date', async ({}) => {
   const skillFile = path.join(test.info().outputPath(), '.claude', 'skills', 'patchright-cli', 'SKILL.md');
   fs.appendFileSync(skillFile, 'x');
 
-  const env = updateCheckEnv();
-  expect(await runCli(['--help'], env)).toEqual(expect.objectContaining({
-    error: expect.stringContaining('does not match the tool version'),
+  // Upstream's default target is `agents` since Playwright 1.67; ours stays `claude`.
+  expect(await runCli(['install', '--skills=agents'], { NO_UPDATE_NOTIFIER: '1' })).toEqual(expect.objectContaining({
+    exitCode: 0,
   }));
+  const agentsSkillFile = path.join(test.info().outputPath(), '.agents', 'skills', 'patchright-cli', 'SKILL.md');
+  fs.appendFileSync(agentsSkillFile, 'x');
+
+  const env = updateCheckEnv();
+  const { error } = await runCli(['--help'], env);
+  expect(error).toContain('does not match the tool version');
+  expect(error).toContain('Run `patchright-cli install --skills`');
+  expect(error).toContain('Run `patchright-cli install --skills=agents`');
 
   expect(await runCli(['--help'], env)).toEqual(expect.objectContaining({
     error: expect.not.stringContaining('does not match the tool version'),

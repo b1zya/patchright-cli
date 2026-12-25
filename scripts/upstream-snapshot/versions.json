@@ -17,11 +17,11 @@
   },
   "playwrightCli": {
     "repository": "microsoft/playwright-cli",
-    "commit": "c872a33cec77fa03c28fa7c6d1ad99d15d04ce42",
-    "date": "2026-11-18T18:50:12Z",
-    "trackedAt": "2026-11-23",
+    "commit": "e21cc1fbaaff0f57dedc4e1a07f174978f729403",
+    "date": "2026-12-21T14:50:24Z",
+    "trackedAt": "2026-12-25",
     "vendorSha256": {
-      "vendor/playwright-cli/tests/integration.spec.ts": "4c289020b156eedbb731c093395445d52d969d944b3b312fb85b44c2d2b1a005"
+      "vendor/playwright-cli/tests/integration.spec.ts": "aeee94a537de58c4edf605a7976c22492203be40f32c0d962aa15fa60c518a1d"
     }
   }
 }

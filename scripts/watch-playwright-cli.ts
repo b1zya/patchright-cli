@@ -16,7 +16,7 @@
 
 // Tracks microsoft/playwright-cli, the repository this fork descends from.
 //
-//   tsx scripts/watch-playwright-cli.ts [--apply] [--json] [--head <sha>]
+//   tsx scripts/watch-playwright-cli.ts [--apply [--resolved]] [--json] [--head <sha>]
 //
 // Compares the commit recorded in scripts/upstream-snapshot/versions.json with the current
 // upstream HEAD (GitHub compare API). The one file we still carry a modified copy of
@@ -25,7 +25,9 @@
 // reported with their upstream patch for a human to read. Verdicts: `safe` (only files we
 // do not use changed), `review` (a mapped file merged cleanly or a report-only file
 // changed), `blocked` (merge conflict). Without --apply nothing is written; with it, the
-// merged file, the vendored copy and versions.json are updated unless blocked.
+// merged file, the vendored copy and versions.json are updated unless blocked. `--resolved`
+// says the conflicts were ported into our copy by hand (as in scripts/roll.ts): that file is
+// left exactly as it is and the rest is applied.
 
 import path from 'path';
 
@@ -39,6 +41,7 @@ import type { Classification, CompareResult, FileMerge } from './upstream/lib';
 
 const argv = process.argv.slice(2);
 const apply = argv.includes('--apply');
+const resolved = argv.includes('--resolved');
 const json = argv.includes('--json');
 const headOverride = argv.includes('--head') ? argv[argv.indexOf('--head') + 1] : undefined;
 
@@ -68,6 +71,11 @@ export function classifyPlaywrightCli(merges: FileMerge[], reportOnly: { file: s
   if (reportOnly.length)
     reasons.push(`upstream changed files we rewrote (read the patches): ${reportOnly.map(f => f.file).join(', ')}`);
   return reasons.length ? { classification: 'review', reasons } : { classification: 'safe', reasons: ['upstream changed nothing this fork uses'] };
+}
+
+// A merge conflict is the only blocker here, so `--resolved` always covers it.
+export function appliesTracking(classification: Classification, flags: { apply: boolean, resolved: boolean }): boolean {
+  return flags.apply && (classification !== 'blocked' || flags.resolved);
 }
 
 export function renderPlaywrightCliReport(r: PlaywrightCliResult): string {
@@ -115,7 +123,7 @@ async function main(): Promise<void> {
   const mapped = new Set(playwrightCliFiles.map(f => f.upstream));
   const other = files.filter(f => !mapped.has(f.filename) && !playwrightCliReportOnly.includes(f.filename)).map(f => `${f.filename} (${f.status})`);
   const verdict = classifyPlaywrightCli(merges, reportOnly);
-  const willApply = apply && verdict.classification !== 'blocked';
+  const willApply = appliesTracking(verdict.classification, { apply, resolved });
 
   const result: PlaywrightCliResult = {
     changed: true, base, head,
@@ -133,13 +141,15 @@ async function main(): Promise<void> {
   }
   console.log(json ? JSON.stringify({ changed: true, classification: verdict.classification, reasons: verdict.reasons, head }) : report);
 
-  if (verdict.classification === 'blocked') {
-    console.error('Blocked: nothing was written; conflicted merges are in .roll/conflicts/.');
+  if (verdict.classification === 'blocked' && !willApply) {
+    console.error('Blocked: nothing was written; conflicted merges are in .roll/conflicts/. Port them into our copy by hand, then rerun with --apply --resolved.');
     process.exit(2);
   }
   if (!willApply)
     return;
   for (const merge of merges) {
+    if (merge.status === 'conflict')
+      console.log(`Taking ${merge.file.ours} as hand-resolved.`);
     if (merge.status === 'clean' || merge.status === 'upstream-only')
       writeRepoFile(merge.file.ours, merge.merged);
     const pristine = theirs.get(merge.file.name);
