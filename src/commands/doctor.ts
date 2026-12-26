@@ -48,7 +48,7 @@ export async function collectDoctorReport(ctx: CommandContext, find = coreExecut
   if (!defaultChannel)
     issues.push('No Chromium-based browser found: install Google Chrome or Microsoft Edge.');
   else if (defaultChannel === 'chromium')
-    issues.push('Only the bundled Chromium is available; it is detectable. Install Google Chrome or Microsoft Edge.');
+    issues.push('Only the bundled Chromium is available; it differs in brand and codecs. Install Google Chrome or Microsoft Edge.');
 
   const workspace = ctx.clientInfo.workspaceDir ?? null;
   const globalFile = globalConfigFile();
@@ -63,7 +63,7 @@ export async function collectDoctorReport(ctx: CommandContext, find = coreExecut
 
   const mcpEnv = Object.keys(process.env).filter(key => key.startsWith('PLAYWRIGHT_MCP_')).sort();
   if (mcpEnv.length)
-    issues.push(`Set but ignored (not passed to the daemon, so they cannot bypass the stealth defaults): ${mcpEnv.join(', ')}. Use the config or the open flags instead, and unset them to avoid confusion.`);
+    issues.push(`Set but ignored (not passed to the daemon, so they cannot bypass the CLI defaults): ${mcpEnv.join(', ')}. Use the config or the open flags instead, and unset them to avoid confusion.`);
   if (process.env[env.quietWarnings])
     issues.push(`${env.quietWarnings} is set: leak warnings are silenced.`);
 

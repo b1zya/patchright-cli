@@ -1,20 +1,20 @@
 # patchright-cli
 
-Anti-detection browser CLI for AI agents. A real Google Chrome driven through [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) (a patched Playwright that removes the CDP leaks automation is detected by), headless by default and headed when a task needs a visible window, one persistent identity per session, proxy-aware timezone, language and geolocation, and a warning every time you weaken any of it.
+Browser automation CLI for AI agents. A real Google Chrome driven through [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) (a Playwright fork with the CDP automation markers removed), headless by default and headed when a task needs a visible window, one persistent profile per session, proxy-aware timezone, language and geolocation, and a warning every time a setting changes the browser's defaults.
 
-The command surface is [playwright-cli](https://github.com/microsoft/playwright-cli)'s: `open`, `snapshot`, `click e5`, `fill`, `screenshot`, sessions, storage, network and so on. The client is a fork of playwright-cli's; the daemon, the browser tools and the snapshot engine come unchanged from `patchright-core`, so the stealth patches are the dependency's and the stealth defaults, guards and diagnostics are this project's.
+The command surface is [playwright-cli](https://github.com/microsoft/playwright-cli)'s: `open`, `snapshot`, `click e5`, `fill`, `screenshot`, sessions, storage, network and so on. The client is a fork of playwright-cli's; the daemon, the browser tools and the snapshot engine come unchanged from `patchright-core`, so the protocol fixes are the dependency's and the browser defaults, guards and diagnostics are this project's.
 
 ## Positioning
 
 | | playwright-cli | `patchright-cli` on npm | AhaiMk01/patchright-cli | this project |
 |---|---|---|---|---|
-| purpose | testing and automation | unrelated port | Python port | anti-detection automation for agents |
+| purpose | testing and automation | unrelated port | Python port | browser automation for agents with compatibility-focused defaults |
 | engines | Chromium, Firefox, WebKit | — | Chromium | Chromium (Chrome, Edge) |
 | daemon | playwright-core | — | hand-written Python | patchright-core, untouched |
-| console capture | yes | — | re-enables `Runtime.enable` (the primary leak) | unavailable by design, explained |
+| console capture | yes | — | re-enables `Runtime.enable` (exposes page execution contexts) | unavailable by design, explained |
 | proxy → timezone/language/geo | no | — | passthrough only | derived from the exit IP |
 | identity | ephemeral by default | — | persistent profile | persistent profile + identity file |
-| humanized input | no | — | no | opt-in Bézier pointer paths and typing cadence |
+| input pacing | instant only | — | no | opt-in Bézier pointer paths and typing cadence |
 | self-test | no | — | no | `selftest`, `selftest --online`, `doctor` |
 
 Because the `patchright-cli` npm name belongs to an unrelated project, this one installs from its GitHub releases.
@@ -22,7 +22,7 @@ Because the `patchright-cli` npm name belongs to an unrelated project, this one 
 ## Requirements
 
 - Node.js 22 or newer.
-- Google Chrome (Microsoft Edge is the fallback). The bundled Chromium works but is detectable and warns.
+- Google Chrome (Microsoft Edge is the fallback). The bundled Chromium works but differs in brand and codecs and warns.
 - Windows, macOS or Linux. Headless (the default) needs no display; `--headed` needs one (Linux: `xvfb-run -a`; macOS: a logged-in desktop session).
 
 ## Install
@@ -60,30 +60,30 @@ patchright-cli screenshot
 patchright-cli close
 ```
 
-For an agent: install the skill and ask it to "log in to ... undetected with patchright-cli". The skill carries the contract (what is guaranteed, what must not be done) up front.
+For an agent: install the skill and ask it to do the browser task with patchright-cli. The skill carries the contract (what is guaranteed, what must not be done) up front.
 
 ## Headless or headed
 
 `open` is headless by default: no window, nothing steals focus, and it works on servers, in CI, in containers and over SSH. `--headed` (alias `--headful`) opens a maximized real window. The mode is chosen in this order: an explicit flag, then `stealth.headless` in the config, then the environment (no usable display means headless), then the default (headless). `--headed` where no display exists is refused with the concrete reason for the platform (Linux: wrap the command in `xvfb-run -a`; macOS and Windows: run from the logged-in desktop session), never downgraded silently. `env` reports whether a display exists and whether a person could see it.
 
-The skill tells agents when a window is worth it (interactive login or a one-time code, CAPTCHAs and consent dialogs, `wait-for-user`, debugging that must be watched, a site that blocks or misrenders headless) and when it is not (reading a public site, exploring an app, collecting selectors, network calls or data for a parser, CI and repetitive runs). Anti-detection is a trade-off: headed removes the headless tells and is worth it for protection-sensitive tasks; the `headless` warning fires only together with `--proxy`. Platform notes (macOS privacy permissions and Gatekeeper, Windows console windows, Linux xvfb) are in the skill's [references/platforms.md](skills/patchright-cli/references/platforms.md).
+The skill tells agents when a window is worth it (interactive login or a one-time code, CAPTCHAs and consent dialogs, `wait-for-user`, debugging that must be watched, a site that rejects or misrenders headless) and when it is not (reading a public site, exploring an app, collecting selectors, network calls or data for a parser, CI and repetitive runs). It is a trade-off: headed removes the headless differences and is worth it for sites that check browser consistency; the `headless` warning fires only together with `--proxy`. Platform notes (macOS privacy permissions and Gatekeeper, Windows console windows, Linux xvfb) are in the skill's [references/platforms.md](skills/patchright-cli/references/platforms.md).
 
-## Stealth defaults
+## Browser defaults and warnings
 
 | default | value | why | override | warning |
 |---|---|---|---|---|
 | browser | Google Chrome, then Edge, then bundled Chromium | Patchright's validated configuration; real brands, codecs | `--browser=` | `bundled-chromium` (unsilenceable) |
-| mode | headless (no window); `--headed` for a maximized real window | the least intrusive mode that works everywhere; headed removes the headless tells when a task is protection-sensitive | `--headed`, `--headless`, config `stealth.headless` | `headless` (only together with `--proxy`) |
+| mode | headless (no window); `--headed` for a maximized real window | the least intrusive mode that works everywhere; headed removes the headless differences when a site checks for them | `--headed`, `--headless`, config `stealth.headless` | `headless` (only together with `--proxy`) |
 | headed window | `--test-type=` added | Chrome shows an "unsupported command-line flag" bar for Patchright's `--disable-blink-features=AutomationControlled`; this switch (Playwright uses it for its own windows) suppresses it and is not page-visible as far as known | your own `--test-type` via `--extra-arg` or config | — |
 | profile | persistent, one per session | a warm profile is a returning visitor | `--isolated`, `--profile=<name or dir>` | — |
 | viewport | `null` (the real window) | no `setDeviceMetricsOverride` | config `contextOptions.viewport` | `viewport-emulation` |
 | color scheme, motion, contrast | `no-override` | Playwright forces light/no-motion by default | config | — |
 | user agent, locale, timezone | untouched | emulation is observable | `--locale`, `--timezone`, config | `manual-geo`, `user-agent` |
-| headless user agent | the headed user agent of the same Chrome build (`Chrome/<major>.0.0.0`, Chrome's frozen reduced form) | headless Chrome says `HeadlessChrome/<v>` in the page, in workers and in request headers, and every detector flags it; brands, full versions and platform are identical in both modes, so nothing else is touched | `--no-headless-user-agent`, config `stealth.headlessUserAgent: false` | note `headless-user-agent`; `headless-user-agent-unknown` when the browser version cannot be read |
+| headless user agent | the headed user agent of the same Chrome build (`Chrome/<major>.0.0.0`, Chrome's frozen reduced form) | headless Chrome says `HeadlessChrome/<v>` in the page, in workers and in request headers, which many sites treat as automated; brands, full versions and platform are identical in both modes, so nothing else is touched | `--no-headless-user-agent`, config `stealth.headlessUserAgent: false` | note `headless-user-agent`; `headless-user-agent-unknown` when the browser version cannot be read; `headless-user-agent-disabled` when raw HeadlessChrome is kept |
 | with `--proxy` | timezone, language, geolocation from the exit IP; WebRTC restricted | an IP/timezone mismatch is the loudest signal | `--no-geoip` | `proxy-without-geoip` (unsilenceable) |
 | `eval` | isolated world | leaves nothing in the page | `--main-world` | `main-world-eval` |
 | `resize` (headed) | resizes the real window | no viewport emulation | — | — |
-| `run-code` | scanned; `unrouteAll()`, `Runtime.enable`, `--enable-automation` refused | they break the patches | `--force` (not for `Runtime.enable`) | `init-script-route`, `run-code-emulation` |
+| `run-code` | scanned; `unrouteAll()`, `Runtime.enable`, `--enable-automation` refused | they undo the patches or the session's routes | `--force` (not for `Runtime.enable`) | `init-script-route`, `run-code-emulation`, `main-world-eval`, `cdp-session`, `route-cache`, `tracing`, `highlight-dom` |
 | input | daemon tools (instant) | speed | `--humanize` | `humanize-limits` |
 
 Warnings go to stderr as `[patchright-cli] LeakWarning(<key>): ...`, or into `warnings[]` with `--json`. `PATCHRIGHT_CLI_QUIET_WARNINGS=1` silences all but the two unsilenceable ones.
@@ -97,8 +97,8 @@ Warnings go to stderr as `[patchright-cli] LeakWarning(<key>): ...`, or into `wa
 | `console` | `console.*` calls and uncaught exceptions from page scripts are not captured: Patchright never sends `Runtime.enable`; this tool does not re-enable it. Browser-level entries (failed requests, CSP violations) are still listed |
 | page globals in `eval` | isolated world by default; `--main-world` opts in |
 | `pdf` | needs a headless session |
-| Brotector-class input checks | CDP-dispatched events; humanize changes their shape, not their provenance |
-| init scripts | injected only into `http(s)` documents, by rewriting HTML (a timing attack could notice) |
+| Brotector-class input checks | CDP-dispatched events; natural pacing changes their shape, not their origin |
+| init scripts | run in the page main world of every document; what they define or patch is visible to page scripts |
 | WebSockets | not patched |
 | Windows timezone | applied through CDP emulation (no per-process `TZ`); workers stay consistent |
 
@@ -120,15 +120,16 @@ patchright-cli open https://example.com --proxy=http://user:pass@proxy.example:3
 
 Credentials are handed to the browser context (never on the command line), the exit IP is resolved through the proxy, and timezone, `navigator.languages`/`Accept-Language` and coarse geolocation follow it. Details: [skills/patchright-cli/references/proxy-and-geo.md](skills/patchright-cli/references/proxy-and-geo.md).
 
-## Humanize
+## Natural input pacing
 
-`open --humanize` (or `--humanize` on a single `click`, `dblclick`, `hover`, `drag`, `mousemove`, `mousewheel`, `type`, `fill`) replaces the instant tools with curved pointer paths that decelerate into the target, click hold times and per-character typing with pauses. `--no-humanize` forces the instant tool.
+`open --humanize` (or `--humanize` on a single `click`, `dblclick`, `hover`, `drag`, `mousemove`, `mousewheel`, `type`, `fill`) replaces the instant tools with curved pointer paths that decelerate into the target, click hold times and per-character typing with pauses. `--no-humanize` forces the instant tool. Events still run inside Chrome through CDP input; this changes their pacing, not their origin.
 
 ## Health checks
 
 ```bash
 patchright-cli env                  # this machine: shell quoting rules, console encoding, display, host locale/timezone, browser
-patchright-cli selftest             # 38 checks in the page main world of a throwaway session
+patchright-cli selftest             # 42 checks in the page main world of a throwaway session
+patchright-cli selftest --strict            # exit 1 on any FAIL, including non-critical headless checks
 patchright-cli selftest --online    # + screenshots of sannysoft, browserscan, creepjs, fingerprint.com, iphey, pixelscan, brotector
 patchright-cli doctor               # browsers, versions, state dirs, stray config files and ignored environment overrides
 ```
@@ -150,7 +151,7 @@ When the default state root is read-only, point it at the workspace: `PATCHRIGHT
 
 ## Commands
 
-Core: `open attach close detach goto type click dblclick fill drag drop hover select upload check uncheck snapshot find eval dialog-accept dialog-dismiss resize run-code delete-data` · Navigation: `go-back go-forward reload` · Keyboard: `press keydown keyup` · Mouse: `mousemove mousedown mouseup mousewheel` · Save as: `screenshot pdf` · Tabs: `tab-list tab-new tab-close tab-select` · Storage: `state-load state-save cookie-* localstorage-* sessionstorage-*` · Network: `requests request request-headers request-body response-headers response-body route route-list unroute network-state-set` · Diagnostics: `console tracing-start tracing-stop video-* show generate-locator highlight config-print` · Stealth and environment: `env batch wait-for-user identity selftest doctor` · Sessions: `list close-all kill-all install install-browser`.
+Core: `open attach close detach goto type click dblclick fill drag drop hover select upload check uncheck snapshot find eval dialog-accept dialog-dismiss resize run-code delete-data` · Navigation: `go-back go-forward reload` · Keyboard: `press keydown keyup` · Mouse: `mousemove mousedown mouseup mousewheel` · Save as: `screenshot pdf` · Tabs: `tab-list tab-new tab-close tab-select` · Storage: `state-load state-save cookie-* localstorage-* sessionstorage-*` · Network: `requests request request-headers request-body response-headers response-body route route-list unroute network-state-set` · Diagnostics: `console tracing-start tracing-stop video-* show generate-locator highlight config-print` · Environment and diagnostics: `env batch wait-for-user identity selftest doctor` · Sessions: `list close-all kill-all install install-browser`.
 
 `patchright-cli` alone shows what is open; `patchright-cli --help` and `patchright-cli <command> --help` are always current; the skill at [skills/patchright-cli/SKILL.md](skills/patchright-cli/SKILL.md) documents everything for agents.
 
@@ -169,7 +170,7 @@ Global `~/.patchright-cli/config.json` (or `PATCHRIGHT_CLI_CONFIG`), then `.play
 }
 ```
 
-Everything outside `stealth` and `sessions` is passed to the daemon as its configuration (`browser.launchOptions`, `browser.contextOptions`, `browser.initScript`, `network`, `timeouts`, `outputDir`, `secrets`, ...). A `.playwright/cli.config.json` left by playwright-cli is ignored; `doctor` points it out. `browser.launchOptions.executablePath` launches that file instead of an installed channel (a portable Chrome, an install outside the standard directories); it needs no channel on the machine, cannot be combined with `--browser`, and is warned about (`custom-executable`). The bundled Chromium counts as installed only when the revision this `patchright-core` wants is actually on disk (`PLAYWRIGHT_BROWSERS_PATH` or the platform cache directory); `doctor` shows what is found.
+Everything outside `stealth` and `sessions` is passed to the daemon as its configuration (`browser.launchOptions`, `browser.contextOptions`, `browser.initScript`, `network`, `timeouts`, `outputDir`, `secrets`, ...). A `.playwright/cli.config.json` left by playwright-cli is ignored; `doctor` points it out. Settings a page can notice (init scripts, network limits, emulated locale, timezone, media or touch, permissions, unvetted switches) are warned about like their flags. `browser.userDataDir` is the session's profile unless `--profile` or `--isolated` says otherwise. `browser.launchOptions.executablePath` launches that file instead of an installed channel (a portable Chrome, an install outside the standard directories); it needs no channel on the machine, cannot be combined with `--browser`, and is warned about (`custom-executable`). The bundled Chromium counts as installed only when the revision this `patchright-core` wants is actually on disk (`PLAYWRIGHT_BROWSERS_PATH` or the platform cache directory); `doctor` shows what is found.
 
 ## Environment variables
 
@@ -181,11 +182,11 @@ Everything outside `stealth` and `sessions` is passed to the daemon as its confi
 | `PATCHRIGHT_CLI_QUIET_WARNINGS` | silence non-critical leak warnings |
 | `NO_UPDATE_NOTIFIER`, `CI` | skip the daily update and skill-drift check |
 | `PATCHRIGHT_CLI_BROWSERS_PATH` | where `install-browser` puts the bundled Chromium and where it is looked for (the core's own `PLAYWRIGHT_BROWSERS_PATH` is honored too) |
-| `PLAYWRIGHT_MCP_*` | the core's own overrides (headless, browser, user agent, ...); not passed to the daemon, so they cannot bypass the stealth defaults; `doctor` reports them as set but ignored |
+| `PLAYWRIGHT_MCP_*` | the core's own overrides (headless, browser, user agent, ...); not passed to the daemon, so they cannot bypass the CLI defaults; `doctor` reports them as set but ignored |
 
 ## Troubleshooting
 
-- *No Chromium-based browser found*: install Google Chrome or Edge, or `patchright-cli install-browser chromium` (detectable fallback).
+- *No Chromium-based browser found*: install Google Chrome or Edge, or `patchright-cli install-browser chromium` (bundled fallback, warns).
 - *DevTools remote debugging requires a non-default data directory*: Chrome refused to start on a redirected `HOME`/`USERPROFILE`; keep them real.
 - *Browser 'x' is not open*: `patchright-cli list`, then `open` again; stale daemons: `kill-all`.
 - Windows and `&` in URLs: `patchright-cli --% goto "https://example.com/?a=1&b=2"` in PowerShell, `^&` in `cmd.exe`.
@@ -199,8 +200,8 @@ Upstream updates are a merge, not a re-port: `vendor/` holds the pristine source
 
 ## Credits and license
 
-Apache-2.0. Built on [Playwright](https://github.com/microsoft/playwright) (Microsoft, Apache-2.0; the client in `src/` is forked from `playwright-core`'s `lib/tools/cli-client`, the skill from its bundled skill) and [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) (Apache-2.0). The identity model, leak warnings and self-test corpus take ideas from [Camoufox](https://github.com/daijro/camoufox) and [camoufox-cli](https://github.com/Bin-Huang/camoufox-cli); the humanized pointer algorithm follows [HumanCursor](https://github.com/riflosnake/HumanCursor) (MIT). See [NOTICE](NOTICE).
+Apache-2.0. Built on [Playwright](https://github.com/microsoft/playwright) (Microsoft, Apache-2.0; the client in `src/` is forked from `playwright-core`'s `lib/tools/cli-client`, the skill from its bundled skill) and [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) (Apache-2.0). The profile model, consistency warnings and self-test corpus take ideas from [Camoufox](https://github.com/daijro/camoufox) and [camoufox-cli](https://github.com/Bin-Huang/camoufox-cli); the pointer-path algorithm follows [HumanCursor](https://github.com/riflosnake/HumanCursor) (MIT). See [NOTICE](NOTICE).
 
 ## Responsible use
 
-This tool is for legitimate automation of sites you are allowed to automate: research, QA against anti-bot vendors you contract with, your own accounts. Respect terms of service, robots policies and local law; it does not solve CAPTCHAs, and it will not help with fraud or account abuse. Provided without warranty.
+This tool is for ordinary browser automation: research, QA, and work in the user's own accounts. It does not solve CAPTCHAs. Provided without warranty.

@@ -15,9 +15,12 @@
  */
 
 // Per-command policy applied before a command reaches the daemon. Verified against
-// patchright-core 1.62.3: `unroute` only removes the daemon's own routes (patchright's
-// init-script route survives), so it is allowed; the only way to break the stealth
-// route is `unrouteAll()` inside run-code, which is refused here.
+// patchright-core 1.66.1: init scripts go through Page.addScriptToEvaluateOnNewDocument, not a
+// route, so no route or unroute affects them. `unrouteAll()` inside run-code is refused because
+// it silently drops the routes of `route` and of network.allowedOrigins/blockedOrigins.
+//
+// The run-code scan catches accidents, it is not a sandbox: code that hides what it calls
+// (`'Runtime.' + 'enable'`) passes.
 
 import fs from 'fs';
 import path from 'path';
@@ -81,14 +84,19 @@ export function windowResizeCode(width: number, height: number): string {
 }
 
 const denyPatterns: { pattern: RegExp, message: string, forceable: boolean }[] = [
-  { pattern: /\bunrouteAll\s*\(/, message: 'unrouteAll() removes the route patchright uses to inject init scripts; unroute specific patterns instead', forceable: true },
+  { pattern: /\bunrouteAll\s*\(/, message: 'unrouteAll() also drops the routes set with `route` and the network.allowedOrigins/blockedOrigins limits of the config; unroute specific patterns instead', forceable: true },
   { pattern: /Runtime\.enable\b/, message: 'Runtime.enable is the CDP leak patchright removes; it must never be re-enabled', forceable: false },
   { pattern: /--enable-automation\b/, message: '--enable-automation flags the browser as automated', forceable: true },
 ];
 
 const warnPatterns: { pattern: RegExp, warning: () => Warning }[] = [
-  { pattern: /\b(addInitScript|exposeFunction|exposeBinding|clock\.install)\s*\(/, warning: () => leak('init-script-route') },
+  { pattern: /\b(addInitScript|exposeFunction|exposeBinding|routeWebSocket|clock\.install)\s*\(/, warning: () => leak('init-script-route') },
   { pattern: /\b(setViewportSize|setUserAgent|setExtraHTTPHeaders)\s*\(|\bEmulation\./, warning: () => leak('run-code-emulation') },
+  { pattern: /\bisolatedContext\s*:\s*false\b/, warning: () => leak('main-world-eval') },
+  { pattern: /\.(route|routeFromHAR)\s*\(/, warning: () => leak('route-cache') },
+  { pattern: /\bnew(?:Browser)?CDPSession\s*\(/, warning: () => leak('cdp-session') },
+  { pattern: /\btracing\.start\s*\(/, warning: () => leak('tracing') },
+  { pattern: /\.(addScriptTag|addStyleTag)\s*\(/, warning: () => leak('highlight-dom') },
 ];
 
 export function scanRunCode(code: string, force: boolean): { denied?: string, warnings: Warning[] } {
@@ -204,8 +212,6 @@ function guardCommandInner(name: string, args: MinimistArgs, ctx: CommandContext
       return { kind: 'allow', warnings: [leak('media-emulation')] };
     case 'route': {
       const warnings = [leak('route-cache')];
-      if (ctx.userConfig.browser?.initScript?.length)
-        warnings.push(leak('route-shadows-init'));
       const mocked = ['abort', 'status', 'body', 'body-file'].some(flag => args[flag] !== undefined);
       // route.fetch() goes through Node's HTTP stack. A local override never reaches the site.
       if ((args.upstream !== undefined && !isLoopbackUrl(String(args.upstream))) || (args.upstream === undefined && args['allow-origin'] !== undefined && !mocked))
@@ -229,7 +235,7 @@ function guardCommandInner(name: string, args: MinimistArgs, ctx: CommandContext
       return { kind: 'allow', warnings: [leak('tracing')] };
     case 'pdf': {
       if (sessionIsHeaded(ctx) === true)
-        return { kind: 'deny', message: 'pdf needs a headless Chromium. Use `screenshot`, or open a throwaway session with `open --headless --isolated` (detectable) for the export.' };
+        return { kind: 'deny', message: 'pdf needs a headless Chromium. Use `screenshot`, or open a throwaway session with `open --headless --isolated` (headless, warns) for the export.' };
       return { kind: 'allow' };
     }
     default:

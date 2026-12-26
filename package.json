@@ -1,7 +1,7 @@
 {
   "name": "@b1zya/patchright-cli",
   "version": "0.3.0",
-  "description": "Anti-detection browser CLI for AI agents: patchright-core daemon driven by a stealth-first client",
+  "description": "Browser automation CLI for AI agents: patchright-core daemon with real Chrome, persistent profiles and consistent browser defaults",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/b1zya/patchright-cli.git"

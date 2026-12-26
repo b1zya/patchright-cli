@@ -174,6 +174,16 @@ export async function runChecks(): Promise<InPageResult> {
   const ua = navigator.userAgent;
   const platformOk = (/Win/.test(navigator.platform) && /Windows/.test(ua)) || (/Mac/.test(navigator.platform) && /Macintosh/.test(ua)) || (/Linux/.test(navigator.platform) && /Linux|Android|X11/.test(ua));
   add('signals', 'platform matches user agent', platformOk, `${navigator.platform} / ${ua}`);
+  try {
+    const headers: Record<string, string> = await (await fetch('/echo', { cache: 'no-store' })).json();
+    const uaHeader = headers['user-agent'] ?? '';
+    add('signals', 'User-Agent header matches navigator.userAgent', uaHeader === ua, `${uaHeader || 'missing'} vs ${ua}`);
+    const acceptLanguage = headers['accept-language'] ?? '';
+    const firstLanguage = acceptLanguage.split(',')[0]?.trim() ?? '';
+    add('signals', 'Accept-Language header matches navigator.language', firstLanguage.toLowerCase() === navigator.language.toLowerCase(), `${firstLanguage || 'missing'} vs ${navigator.language}`);
+  } catch (e: any) {
+    add('signals', 'HTTP request headers match the page', null, e.message);
+  }
   add('signals', 'desktop touch points', navigator.maxTouchPoints <= 1 || /Mobile|Android/.test(ua), String(navigator.maxTouchPoints));
   add('signals', 'screen dimensions are integers', Number.isInteger(screen.width) && Number.isInteger(screen.height), `${screen.width}x${screen.height}`);
   add('signals', 'screen fits the viewport', screen.width >= window.innerWidth, `${screen.width} >= ${window.innerWidth}`);

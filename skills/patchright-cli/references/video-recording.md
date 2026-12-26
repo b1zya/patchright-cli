@@ -1,6 +1,6 @@
 # Video recording
 
-Capture a session as video for debugging, documentation or proof of work. The file extension selects the format: `.webm` is VP9, `.mp4` is AV1; without a file name the video is an `.mp4` in the output directory. Recording itself uses the screencast API and is not observable by the page; the overlays and chapter cards are DOM injected into the page (`highlight-dom`), so use them on your own pages or on demos, not on protected sites you are trying to stay unnoticed on.
+Capture a session as video for debugging, documentation or proof of work. The file extension selects the format: `.webm` is VP9, `.mp4` is AV1; without a file name the video is an `.mp4` in the output directory. Recording itself uses the screencast API and is not observable by the page; the overlays and chapter cards are DOM injected into the page (`highlight-dom`), so use them on your own pages or demos, not on sites that check the DOM.
 
 ## Basic recording
 

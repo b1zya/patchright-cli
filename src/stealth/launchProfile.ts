@@ -136,8 +136,61 @@ export function writeAcceptLanguagePreference(profileDir: string, locale: string
   fs.writeFileSync(file, JSON.stringify(prefs));
 }
 
+// The directory the daemon will really open, in its own precedence: --profile, then
+// browser.userDataDir of the config, then the session's own profile.
 export function profileDirFor(request: LaunchRequest, channel: string, explicit?: string): string {
-  return explicit ? resolveProfileDir(explicit, request.cwd) : path.join(request.daemonProfilesDir, `ud-${request.sessionName}-${channel}`);
+  if (explicit)
+    return resolveProfileDir(explicit, request.cwd);
+  const configured = request.userConfig.browser?.userDataDir;
+  return configured ? path.resolve(request.cwd, configured) : path.join(request.daemonProfilesDir, `ud-${request.sessionName}-${channel}`);
+}
+
+// Whether `open` uses a throwaway in-memory context. An explicit --profile overrides
+// stealth.isolated from the config; --isolated overrides every profile setting.
+export function resolveIsolated(args: MinimistArgs, stealth: { isolated?: boolean }): boolean {
+  const explicitProfile = flagString(args, 'profile');
+  return args.isolated === true || (!explicitProfile && (stealth.isolated ?? false));
+}
+
+function configProxyValue(value: any): ParsedProxy | undefined {
+  if (typeof value === 'string' && value.trim())
+    return parseProxy(value);
+  if (!value || typeof value !== 'object' || typeof value.server !== 'string' || !value.server.trim())
+    return undefined;
+  const parsed = parseProxy(value.server, typeof value.bypass === 'string' ? value.bypass : undefined);
+  const username = typeof value.username === 'string' ? value.username : parsed.username;
+  const password = typeof value.password === 'string' ? value.password : parsed.password;
+  if ((username || password) && parsed.protocol.startsWith('socks'))
+    throw new Error('Chromium does not support SOCKS proxy authentication; use an HTTP proxy or IP allow-listing on the proxy');
+  return { ...parsed, ...(username !== undefined ? { username } : {}), ...(password !== undefined ? { password } : {}) };
+}
+
+const blinkSwitch = '--disable-blink-features';
+
+// The daemon adds --disable-blink-features=AutomationControlled only when the arguments carry no
+// such switch, so a user's own value would leave navigator.webdriver to the core's default list
+// (which ignoreDefaultArgs can drop). Complete the user's value instead.
+export function keepAutomationControlledOff(args: string[]): string[] {
+  return args.map(arg => {
+    if (arg !== blinkSwitch && !arg.startsWith(`${blinkSwitch}=`))
+      return arg;
+    const features = arg.slice(blinkSwitch.length + 1).split(',').map(f => f.trim()).filter(Boolean);
+    return features.includes('AutomationControlled') ? arg : `${blinkSwitch}=${[...features, 'AutomationControlled'].join(',')}`;
+  });
+}
+
+// Switches this tool sets or documents itself; the rest of launchOptions.args is as unvetted
+// as --extra-arg.
+const vettedSwitch = /^--(window-size|window-position|start-maximized|screen-info|test-type|lang|force-webrtc-ip-handling-policy)(=|$)/;
+
+// Page-visible settings that reach the daemon through the config file and have no flag here.
+function configWarnings(config: DaemonConfig): Warning[] {
+  const warnings: Warning[] = [];
+  if (config.browser?.initScript?.length)
+    warnings.push(leak('init-script-route', 'browser.initScript'));
+  if (config.network?.allowedOrigins?.length || config.network?.blockedOrigins?.length)
+    warnings.push(leak('route-cache', 'network.allowedOrigins/blockedOrigins'));
+  return warnings;
 }
 
 export function createLaunchProfileResolver(deps: LaunchDeps) {
@@ -162,7 +215,7 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
         flags.cdp = String(args.cdp);
       else if (args.endpoint)
         flags.endpoint = String(args.endpoint);
-      warnings.push(leak('cdp-attach'));
+      warnings.push(leak('cdp-attach'), ...configWarnings(config));
       return { daemonConfig: config, daemonFlags: flags, warnings };
     }
 
@@ -190,13 +243,17 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
     launchOptions.headless = headless;
 
     const explicitProfile = flagString(args, 'profile');
-    const isolated = args.isolated === true || (!explicitProfile && (stealth.isolated ?? false));
+    const isolated = resolveIsolated(args, stealth);
     browser.isolated = isolated;
+    // --isolated wins over every profile setting: the daemon refuses userDataDir with
+    // browser.isolated, and --profile would otherwise land in the same config.
+    if (isolated)
+      delete browser.userDataDir;
     const flags: DaemonFlags = {};
     if (!isolated)
       flags.persistent = true;
     // A bare name is a named profile under the state root; the daemon gets the directory.
-    if (explicitProfile)
+    if (explicitProfile && !isolated)
       flags.profile = resolveProfileDir(explicitProfile, request.cwd);
     if (args.mobile) {
       flags.mobile = true;
@@ -213,8 +270,16 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
       contextOptions.viewport = null;
     else if (contextOptions.viewport)
       warnings.push(leak('viewport-emulation', 'contextOptions.viewport'));
-    for (const key of ['colorScheme', 'reducedMotion', 'forcedColors', 'contrast'])
+    const media = ['colorScheme', 'reducedMotion', 'forcedColors', 'contrast'];
+    for (const key of media)
       contextOptions[key] ??= 'no-override';
+    const emulatedMedia = media.filter(key => contextOptions[key] !== 'no-override');
+    if (emulatedMedia.length)
+      warnings.push(leak('media-emulation', emulatedMedia.map(key => `contextOptions.${key}`).join(', ')));
+    const emulatedDevice = ['isMobile', 'hasTouch', 'deviceScaleFactor', 'screen'].filter(key => contextOptions[key]);
+    if (emulatedDevice.length)
+      warnings.push(leak('device-emulation', emulatedDevice.map(key => `contextOptions.${key}`).join(', ')));
+    warnings.push(...configWarnings(config));
     if (contextOptions.userAgent)
       warnings.push(leak('user-agent'));
     // Headless Chrome says `HeadlessChrome/<v>` where the same build, headed, says `Chrome/<v>`,
@@ -233,6 +298,8 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
       } else {
         warnings.push(leak('headless-user-agent-unknown', choice.executablePath));
       }
+    } else if (headless && !contextOptions.userAgent && !flags.mobile && !device && (args['headless-user-agent'] === false || stealth.headlessUserAgent === false)) {
+      warnings.push(leak('headless-user-agent-disabled'));
     }
     if (args['focus-emulation'] === false) {
       contextOptions.focusControl = true;
@@ -267,15 +334,40 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
     }
     // Playwright hides the scrollbars of a headless browser: a 0 px scrollbar where Chrome on
     // every desktop draws one (15 px on Windows 11) is a one-line check. Keep Chrome's own.
-    if (headless && launchOptions.ignoreDefaultArgs !== true) {
-      const ignored: string[] = Array.isArray(launchOptions.ignoreDefaultArgs) ? launchOptions.ignoreDefaultArgs : [];
-      if (!ignored.includes('--hide-scrollbars'))
-        launchOptions.ignoreDefaultArgs = [...ignored, '--hide-scrollbars'];
+    // ignoreDefaultArgs filters exact strings out of the combined default + user arguments, so
+    // ignoring a switch the stealth layer relies on would silently remove it everywhere.
+    // `true` drops --user-data-dir and --remote-debugging-pipe as well: unless the arguments bring
+    // their own, Chrome opens a window in the user's own profile, out of the daemon's reach.
+    if (launchOptions.ignoreDefaultArgs === true) {
+      const given = [...chromiumArgs, ...extraArgs];
+      const missing = ['--user-data-dir', '--remote-debugging-pipe'].filter(name => !given.some(arg => arg === name || arg.startsWith(`${name}=`)));
+      if (missing.length)
+        throw new Error(`browser.launchOptions.ignoreDefaultArgs: true also removes ${missing.join(' and ')}, so Chrome would open your own profile where the daemon cannot control it. List the switches to ignore instead, or pass the missing ones in launchOptions.args.`);
+      warnings.push(leak('ignored-default-args', 'true: only the switches in launchOptions.args remain'));
+    } else {
+      let ignored: string[] = Array.isArray(launchOptions.ignoreDefaultArgs) ? [...launchOptions.ignoreDefaultArgs] : [];
+      const protectedDefaults = new Set(['--disable-blink-features=AutomationControlled', '--remote-debugging-pipe', ...(headless ? ['--headless'] : [])]);
+      const restored = [...protectedDefaults].filter(arg => ignored.includes(arg));
+      if (restored.length)
+        ignored = ignored.filter(arg => !protectedDefaults.has(arg));
+      const unvettedIgnored = ignored.filter(arg => arg !== '--hide-scrollbars');
+      if (restored.length || unvettedIgnored.length)
+        warnings.push(leak('ignored-default-args', [restored.length ? `kept ${restored.join(', ')}` : '', unvettedIgnored.join(' ')].filter(Boolean).join('; ')));
+      if (headless && !ignored.includes('--hide-scrollbars'))
+        ignored.push('--hide-scrollbars');
+      if (ignored.length)
+        launchOptions.ignoreDefaultArgs = ignored;
+      else if (Array.isArray(launchOptions.ignoreDefaultArgs))
+        delete launchOptions.ignoreDefaultArgs;
     }
-    if (extraArgs.length) {
-      chromiumArgs.push(...extraArgs);
-      warnings.push(leak('extra-arg', extraArgs.join(' ')));
-    }
+    const unvetted = [...(launchOptions.args ?? []).filter((arg: string) => !vettedSwitch.test(arg)), ...extraArgs];
+    chromiumArgs.push(...extraArgs);
+    if (unvetted.length)
+      warnings.push(leak('extra-arg', unvetted.join(' ')));
+    if (unvetted.some(arg => /^--enable-automation(=|$)/.test(arg)))
+      warnings.push(leak('automation-switch'));
+    if (unvetted.some(arg => /^--user-agent(=|$)/.test(arg)))
+      warnings.push(leak('user-agent', '--user-agent'));
     // Patchright launches Chrome with --disable-blink-features=AutomationControlled, which Chrome
     // lists as a "bad flag" and announces in a headed window with an "unsupported command-line
     // flag ... stability and security will suffer" infobar (--disable-infobars no longer
@@ -285,11 +377,15 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
     if (!headless && !chromiumArgs.some(arg => arg.startsWith('--test-type')))
       chromiumArgs.push('--test-type=');
 
-    // Proxy and geo coherence.
+    // Proxy and geo coherence. A proxy written straight into the config goes through the same
+    // path as --proxy, instead of bypassing geoip, the WebRTC policy and the proxy warnings.
     let proxy: ParsedProxy | undefined;
     const proxyRaw = flagString(args, 'proxy') ?? stealth.proxy;
-    if (proxyRaw) {
+    if (proxyRaw)
       proxy = parseProxy(proxyRaw, flagString(args, 'proxy-bypass'));
+    else
+      proxy = configProxyValue(contextOptions.proxy ?? launchOptions.proxy);
+    if (proxy) {
       launchOptions.proxy = launchProxy(proxy);
       contextOptions.proxy = contextProxy(proxy);
       if (!chromiumArgs.includes(webrtcPolicyArg))
@@ -302,7 +398,9 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
     if (headless && proxy)
       warnings.push(leak('headless', mode.source === 'no-display' ? `no display here (${display.detail}) — run --headed under xvfb-run -a, or on a machine with a screen` : undefined));
     const geoipEnabled = proxy ? (args.geoip === false ? false : (stealth.geoip ?? true)) : (args.geoip === true || stealth.geoip === true);
-    if (proxy && !geoipEnabled)
+    const manualLocale = flagString(args, 'locale') ?? stealth.locale;
+    const manualTimezone = flagString(args, 'timezone') ?? stealth.timezone;
+    if (proxy && !geoipEnabled && !(manualLocale && manualTimezone))
       warnings.push(leak('proxy-without-geoip'));
     let geo: GeoInfo | undefined;
     if (geoipEnabled) {
@@ -313,13 +411,16 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
       }
     }
 
-    const manualLocale = flagString(args, 'locale') ?? stealth.locale;
-    const manualTimezone = flagString(args, 'timezone') ?? stealth.timezone;
     if (geo && (manualLocale || manualTimezone))
       warnings.push(leak('manual-geo'));
     const locale = manualLocale ?? localeForCountry(geo?.countryCode);
     const timezone = manualTimezone ?? geo?.timezone;
 
+    // A value of the config's own contextOptions is emulated on every platform.
+    if (contextOptions.timezoneId && !(timezone && deps.platform === 'win32'))
+      warnings.push(leak('timezone-emulation', 'contextOptions.timezoneId'));
+    if (contextOptions.locale && !(locale && (deps.platform === 'darwin' || isolated)))
+      warnings.push(leak('locale-emulation', 'contextOptions.locale'));
     if (timezone) {
       if (deps.platform === 'win32') {
         contextOptions.timezoneId = timezone;
@@ -339,13 +440,17 @@ export function createLaunchProfileResolver(deps: LaunchDeps) {
           writeAcceptLanguagePreference(profileDir, locale);
       }
     }
+    if (contextOptions.geolocation)
+      warnings.push(leak('manual-geo', 'contextOptions.geolocation'));
     if (geo?.latitude !== undefined && geo.longitude !== undefined && contextOptions.geolocation === undefined)
       contextOptions.geolocation = { latitude: geo.latitude, longitude: geo.longitude, accuracy: 100 };
     const grant = flagString(args, 'grant');
     if (grant)
       contextOptions.permissions = grant.split(',').map(p => p.trim()).filter(Boolean);
+    if (contextOptions.permissions?.length)
+      warnings.push(leak('granted-permissions', contextOptions.permissions.join(', ')));
 
-    launchOptions.args = chromiumArgs;
+    launchOptions.args = keepAutomationControlledOff(chromiumArgs);
 
     // Identity file on persistent profiles.
     if (profileDir && deps.writeProfileFiles) {

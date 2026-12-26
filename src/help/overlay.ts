@@ -78,7 +78,7 @@ export const overlay: HelpOverlay = {
   },
   flagHelp: {
     open: {
-      browser: 'chromium channel to use: chrome (default), msedge or chromium (bundled, detectable). firefox and webkit are not supported.',
+      browser: 'chromium channel to use: chrome (default), msedge or chromium (bundled, warns). firefox and webkit are not supported.',
       config: 'path to a patchright-cli config file, defaults to .playwright/patchright-cli.config.json',
       headed: 'run headed (visible window); the default is headless. use for interactive login, captchas, manual inspection, debugging you must watch, or a site that blocks headless. needs a display (xvfb-run -a on headless linux). --headful is an alias',
       persistent: 'use the persistent per-session profile (already the default; see --isolated)',

@@ -2,9 +2,9 @@
 
 Intercept, mock, modify and block network requests.
 
-## What it costs on protected pages
+## What it changes on compatibility-sensitive sites
 
-Patchright already intercepts every request (that is how it injects scripts), so a route adds no new protocol leak. It does change what the site observes: while any route is installed the browser cache is disabled (`route-cache`), a mocked response is a different response, and a route matching documents shadows init-script injection when init scripts are configured (`route-shadows-init`). Mock narrowly (`**/api/users`, not `**/*`) and remove routes when done. `--upstream=<remote url>` and `--allow-origin` on a real response make the daemon fetch it from Node, so the server sees a TLS fingerprint that is not Chrome's (`route-fetch`); keep them to your own sites, or point `--upstream` at localhost. `--remove-header=cookie` logs the identity out of everything it matches.
+A route makes Chrome pause every request for the daemon and changes what the site observes: while any route is installed the browser cache is disabled (`route-cache`), and a mocked response is a different response. Mock narrowly (`**/api/users`, not `**/*`) and remove routes when done. `--upstream=<remote url>` and `--allow-origin` on a real response make the daemon fetch it from Node, so the server sees a TLS fingerprint that is not Chrome's (`route-fetch`); keep them to your own sites, or point `--upstream` at localhost. `--remove-header=cookie` logs the identity out of everything it matches.
 
 ## Route commands
 
@@ -25,7 +25,7 @@ patchright-cli unroute            # removes every route installed with `route`
 
 `--abort`, `--body`, `--body-file` and `--upstream` are mutually exclusive. Abort codes include `failed` (default), `timedout`, `connectionrefused`, `connectionreset`, `internetdisconnected`, `namenotresolved`, `blockedbyclient`.
 
-`unroute` only removes routes you installed; Patchright's own injection route is untouched. In `run-code`, use `page.unroute(pattern, handler)` — `unrouteAll()` is refused because it would remove the injection route.
+`unroute` only removes routes installed with `route`. In `run-code`, use `page.unroute(pattern, handler)` — `unrouteAll()` is refused because it would also drop the `route` ones and the `network.allowedOrigins`/`blockedOrigins` limits of the config.
 
 ## URL patterns
 

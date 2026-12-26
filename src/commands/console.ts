@@ -27,9 +27,9 @@ import { leak } from '../stealth/warnings';
 import type { ClientCommand } from '../stealth';
 
 export const consoleExplanation = [
-  'Page console output is not available: patchright never sends Runtime.enable (the primary',
-  'automation leak), so console.* calls and uncaught exceptions from page scripts and workers',
-  'are not captured, and patchright-cli does not re-enable it. Browser-level log entries',
+  'Page console output is not available: patchright never sends Runtime.enable (the CDP call that',
+  'exposes page execution contexts), so console.* calls and uncaught exceptions from page scripts',
+  'and workers are not captured, and patchright-cli does not re-enable it. Browser-level log entries',
   '(failed requests, CSP and mixed-content violations, deprecations) are still recorded and',
   'listed below when there are any.',
   'To read application state use `eval --main-world "() => ..."` or `run-code`. To observe',

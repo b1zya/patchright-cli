@@ -53,7 +53,7 @@ Rename nothing mid-flow; a new name is a new identity.
 
 | | tab (`tab-new` inside a session) | session (`-s=<name>`) |
 |---|---|---|
-| identity | shared (cookies, storage, fingerprint, proxy) | separate |
+| identity | shared (cookies, storage, profile state, proxy) | separate |
 | memory | ~50-150 MB per tab | ~300-500 MB per Chrome |
 | use for | several pages of the same user | different users, different proxies |
 

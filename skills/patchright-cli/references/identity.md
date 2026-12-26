@@ -1,6 +1,6 @@
-# Identity and profiles
+# Profiles and session identity
 
-An identity is a persistent Chrome profile plus the geo-derived values it was last opened with. Chromium has no fingerprint generator to freeze: what makes a returning visitor look like the same person is the profile (cookies, storage, cache, history, first-run state) and consistent browser channel, timezone and language across opens.
+A session's identity is a persistent Chrome profile plus the regional values it was last opened with. Chromium has no separate fingerprint generator: continuity comes from the profile (cookies, storage, cache, history, first-run state) and from keeping the same browser channel, timezone and language across opens.
 
 ## Where profiles live
 
@@ -46,19 +46,14 @@ patchright-cli -s=acme open https://acme.example --proxy=http://...   # same ide
 patchright-cli -s=acme delete-data                                     # profile gone: a new identity next time
 ```
 
-## Parallel identities
+## Parallel sessions and profiles
 
-Each session name is a separate Chrome with a separate profile and separate warnings. Tabs inside one session share the identity; use tabs for parallel pages of the same user, sessions for different users.
+Each session name is a separate Chrome with a separate profile and separate warnings. Tabs inside one session share the profile; use tabs for parallel pages of the same account, sessions for different projects or users.
 
-```bash
-patchright-cli -s=buyer open https://shop.example --proxy=http://buyer.proxy:3128
-patchright-cli -s=seller open https://shop.example --proxy=http://seller.proxy:3128
-```
-
-## What burns an identity
+## What breaks profile continuity
 
 - Switching proxies (countries) inside one session, or `--no-geoip` with a foreign proxy.
 - Flipping between headed and headless, `--device` or a fixed viewport on a profile that was used bare.
-- `state-load` of another identity's cookies into this profile.
-- A brand-new profile on every login (`--isolated`) for accounts that should look established.
-- Solving challenges in a loop; each failed attempt lowers the reputation of both the IP and the identity.
+- `state-load` of another profile's cookies into this profile.
+- A brand-new profile on every login (`--isolated`) for accounts that should keep their history.
+- Retrying a challenge in a loop; repeated attempts can make a site challenge the session more aggressively.
