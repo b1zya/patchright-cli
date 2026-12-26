@@ -7,6 +7,20 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 - Skill: the `--raw eval` examples no longer wrap the value in `JSON.stringify`. The result is JSON already, so `links.json` held one quoted string instead of an array.
 - Skill: `video-start` without a file name records an `.mp4` (AV1), not WebM; the extension selects the format.
+- `browser.userDataDir` in the config: the Accept-Language preference and the identity file went to the session's own profile directory while Chrome ran on the configured one, so behind a proxy the language stayed the host's while the timezone followed the exit IP. `open` also refuses that directory while another session holds it, and `--isolated` wins over it instead of failing.
+- `stealth.isolated` with `browser.userDataDir` no longer makes the daemon refuse the launch, and `--isolated` with `--profile` no longer leaves the profile flag in the daemon config; the profile lock check skips isolated sessions too.
+- `browser.launchOptions.ignoreDefaultArgs` can no longer filter out `--disable-blink-features=AutomationControlled`, `--headless` or `--remote-debugging-pipe`; it warns as `ignored-default-args`. `ignoreDefaultArgs: true` is refused before the launch unless `args` brings `--user-data-dir` and `--remote-debugging-pipe`: it dropped the profile and debugging switches too, so Chrome opened the user's own profile and `open` failed. A proxy in the config goes through the same geoip, WebRTC and warning path as `--proxy`. `contextOptions.geolocation` warns as `manual-geo`, and `--no-headless-user-agent` warns as `headless-user-agent-disabled`.
+- `proxy-without-geoip` no longer fires when both `--timezone` and `--locale` are given, the remedy it names.
+- Documentation: patchright-core 1.66 installs init scripts with `Page.addScriptToEvaluateOnNewDocument`, not by rewriting HTML through a route. The texts, the reason `unrouteAll()` is refused and the warnings said otherwise; the `route-shadows-init` warning described something that no longer happens and is gone.
+
+### Changed
+- Skill, help and warning wording present the tool as browser automation with consistent defaults; agent-facing text drops "anti-detection", "undetected" and "bypass" phrasing, describes capabilities and limits instead of site rules, and recommends `--humanize` for form and login flows that reject abrupt input. `selftest` additionally checks that the HTTP `User-Agent` and `Accept-Language` headers match the page, and `run-code` warns about `newCDPSession()` (`cdp-session`).
+
+### Stealth
+- The config file no longer bypasses the warnings: `browser.initScript`, `network.allowedOrigins`/`blockedOrigins`, emulation in `contextOptions` (locale, timezone, media, touch, scale, screen), `permissions` and unvetted `launchOptions.args` warn like their flags.
+- New warnings: `automation-switch` (HIGH, `--enable-automation` among the launch switches) and `granted-permissions` (LOW, `--grant`). A `--user-agent` switch warns as `user-agent`.
+- A `--disable-blink-features` value of the user's own is completed with `AutomationControlled`; together with `ignoreDefaultArgs` it could bring `navigator.webdriver` back.
+- `run-code` also warns about `isolatedContext: false`, `route()`, `routeFromHAR`, `routeWebSocket`, `tracing.start`, `addScriptTag` and `addStyleTag`.
 
 ### Upstream
 - microsoft/playwright-cli tracked at e21cc1f. Its `install --skills` now defaults to `.agents/skills`; ours keeps `.claude/skills` as the default, with `--skills=agents` for the other. Snapshot revisions and change lists need Playwright 1.67 and come with a later core roll.

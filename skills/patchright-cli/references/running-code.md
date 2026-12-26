@@ -21,8 +21,8 @@ patchright-cli run-code --filename=./my-script.js
 
   `eval --main-world` is the shorthand for expressions.
 - **`page.on('console')` never fires.** Patchright removes `Runtime.enable`; there is no page console. Return values instead of logging them.
-- **Refused code.** `unrouteAll()` (would remove the route Patchright injects scripts through), `Runtime.enable` (the primary leak) and `--enable-automation`. `--force` overrides the first and the last; nothing overrides `Runtime.enable`.
-- **Warned code.** `addInitScript`, `exposeFunction`, `exposeBinding`, `clock.install` make Patchright rewrite every HTML document for the rest of the session (`init-script-route`); `setViewportSize`, `setUserAgent`, `setExtraHTTPHeaders`, `Emulation.*` add overrides Patchright does not hide (`run-code-emulation`). On protected pages, avoid them.
+- **Refused code.** `unrouteAll()` (would also drop the routes set with `route` and the `network` limits of the config), `Runtime.enable` (the primary leak) and `--enable-automation`. `--force` overrides the first and the last; nothing overrides `Runtime.enable`.
+- **Warned code.** `addInitScript`, `exposeFunction`, `exposeBinding`, `routeWebSocket`, `clock.install` leave a script in the main world of every document for the rest of the session (`init-script-route`); `setViewportSize`, `setUserAgent`, `setExtraHTTPHeaders`, `Emulation.*` add overrides Patchright does not hide (`run-code-emulation`). `isolatedContext: false`, `route()`, `newCDPSession()`, `tracing.start` and `addScriptTag` warn like the commands that do the same. On sites that check the browser, avoid them. The scan catches accidents; it is not a sandbox.
 - **Locators work inside closed shadow roots**; XPath too.
 
 ## Waiting
@@ -68,7 +68,7 @@ patchright-cli run-code "async page => page.context().setGeolocation({ latitude:
 
 ## Pointer and keyboard
 
-The `click`/`fill`/`type` commands with `--humanize` already produce curved paths and typing cadence. In code, avoid instant `fill` on protected forms; use `pressSequentially` with a delay:
+The `click`/`fill`/`type` commands with `--humanize` already produce curved paths and typing cadence. In code, avoid instant `fill` on forms on sites that check browser consistency; use `pressSequentially` with a delay:
 
 ```bash
 patchright-cli run-code "async page => {

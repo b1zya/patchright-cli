@@ -19,10 +19,11 @@ import path from 'path';
 import { test, expect } from 'patchright/test';
 
 import { existingExecutable, resolveChannel } from '../../src/stealth/browsers';
-import { acceptLanguages, createLaunchProfileResolver, describeLaunch, resolveBrowserMode, webrtcPolicyArg, writeAcceptLanguagePreference } from '../../src/stealth/launchProfile';
+import { acceptLanguages, createLaunchProfileResolver, describeLaunch, keepAutomationControlledOff, resolveBrowserMode, webrtcPolicyArg, writeAcceptLanguagePreference } from '../../src/stealth/launchProfile';
 import { readIdentity } from '../../src/stealth/identity';
 
 import type { LaunchDeps } from '../../src/stealth/launchProfile';
+import type { UserConfigLayer } from '../../src/config/schema';
 import type { LaunchRequest } from '../../src/stealth';
 import type { MinimistArgs } from '../../src/args';
 
@@ -170,7 +171,7 @@ test('headless presents the host screen and keeps its scrollbars; what the user 
   expect((await launch({}, { browser: { launchOptions: { args: ['--window-size=800,600'] } } })).args).toEqual(['--window-size=800,600', '--screen-info={0,0 1920x1080 workAreaBottom=40}']);
   // The user's own ignored defaults are kept, and ignoring all of them stays that.
   expect((await launch({}, { browser: { launchOptions: { ignoreDefaultArgs: ['--mute-audio'] } } })).ignoreDefaultArgs).toEqual(['--mute-audio', '--hide-scrollbars']);
-  expect((await launch({}, { browser: { launchOptions: { ignoreDefaultArgs: true } } })).ignoreDefaultArgs).toBe(true);
+  expect((await launch({}, { browser: { launchOptions: { ignoreDefaultArgs: true, args: ['--user-data-dir=/p', '--remote-debugging-pipe'] } } })).ignoreDefaultArgs).toBe(true);
   // An unreadable monitor on a machine with a display: the common desktop, and the note.
   const unreadable = await createLaunchProfileResolver(deps({ hostScreen: () => undefined, platform: 'win32' }))(request({ _: ['open'] }));
   expect(unreadable.daemonConfig.browser!.launchOptions!.args).toEqual(['--screen-info={0,0 1920x1080 workAreaBottom=48}', '--window-size=1920,1032']);
@@ -188,11 +189,11 @@ test('headless presents the headed user agent of the same build; headed, a user 
   const own = await resolve(request({ _: ['open'] }, { userConfig: { browser: { contextOptions: { userAgent: 'Custom/1.0' } } } }));
   expect(own.daemonConfig.browser!.contextOptions!.userAgent).toBe('Custom/1.0');
   expect(keys(own)).toEqual(['user-agent']);
-  // Opt-out by flag or config keeps the raw HeadlessChrome user agent, silently: it was asked for.
+  // Opt-out by flag or config keeps the raw HeadlessChrome user agent and warns about it.
   for (const [args, config] of [[{ _: ['open'], 'headless-user-agent': false }, {}], [{ _: ['open'] }, { stealth: { headlessUserAgent: false } }]] as const) {
     const raw = await resolve(request(args as any, { userConfig: config as any }));
     expect(raw.daemonConfig.browser!.contextOptions!.userAgent).toBeUndefined();
-    expect(keys(raw)).toEqual([]);
+    expect(keys(raw)).toEqual(['headless-user-agent-disabled']);
   }
   // Edge gets its suffix; the platform token follows the host.
   const edge = await createLaunchProfileResolver(deps({ platform: 'win32', find: n => n === 'msedge' ? 'C:\\edge\\msedge.exe' : undefined }))(request({ _: ['open'] }));
@@ -279,6 +280,10 @@ test('proxy without geoip is an unsilenceable warning; failed lookups warn', asy
   const noGeo = await createLaunchProfileResolver(deps())(request({ _: ['open'], headed: true, proxy: 'http://proxy:3128', geoip: false }));
   expect(noGeo.warnings).toEqual([expect.objectContaining({ key: 'proxy-without-geoip', unsilenceable: true })]);
   expect(noGeo.env).toBeUndefined();
+  // The remedy the warning names silences it: both values by hand, not just one.
+  const byHand = (flags: object) => createLaunchProfileResolver(deps())(request({ _: ['open'], headed: true, proxy: 'http://proxy:3128', geoip: false, ...flags }));
+  expect(keys(await byHand({ timezone: 'Europe/Berlin', locale: 'de-DE' }))).toEqual([]);
+  expect(keys(await byHand({ timezone: 'Europe/Berlin' }))).toEqual(['proxy-without-geoip']);
 
   const failed = await createLaunchProfileResolver(deps({ lookupGeo: async () => { throw new Error('offline'); } }))(request({ _: ['open'], headed: true, proxy: 'http://proxy:3128' }));
   expect(keys(failed)).toEqual(['geoip-failed']);
@@ -301,7 +306,7 @@ test('windows emulates the timezone, macOS emulates the locale, manual values ov
   expect(manual.env).toEqual({ TZ: 'Asia/Tokyo' });
   expect(manual.daemonConfig.browser!.launchOptions!.args).toContain('--lang=ja-JP');
   expect(manual.daemonConfig.browser!.contextOptions!.permissions).toEqual(['geolocation', 'notifications']);
-  expect(keys(manual)).toEqual(['manual-geo']);
+  expect(keys(manual)).toEqual(['manual-geo', 'granted-permissions']);
 
   // Explicit --geoip without a proxy still resolves the host's own location.
   const hostGeo = await createLaunchProfileResolver(deps())(request({ _: ['open'], geoip: true }));
@@ -343,6 +348,84 @@ test('persistent profiles get an identity file and an Accept-Language preference
   expect(keys(again)).toEqual(['headless-user-agent']);
   expect(readIdentity(path.join(daemonProfilesDir, 'ud-default-msedge'))!.channel).toBe('msedge');
   expect(readIdentity(profileDir)!.createdAt).toBe(identity.createdAt);
+});
+
+test('browser.userDataDir of the config is the profile: identity, language and launch facts go where Chrome runs', async () => {
+  const daemonProfilesDir = test.info().outputPath('daemon');
+  const userDataDir = test.info().outputPath('own-profile');
+  const resolve = createLaunchProfileResolver(deps({ writeProfileFiles: true }));
+  const userConfig = () => ({ browser: { userDataDir } });
+  const profile = await resolve(request({ _: ['open'], proxy: 'http://proxy:3128' }, { daemonProfilesDir, userConfig: userConfig() }));
+  expect(profile.daemonConfig.browser!.userDataDir).toBe(userDataDir);
+  expect(profile.launch!.profileDir).toBe(userDataDir);
+  expect(readIdentity(userDataDir)!.locale).toBe('de-DE');
+  expect(JSON.parse(fs.readFileSync(path.join(userDataDir, 'Default', 'Preferences'), 'utf8')).intl.accept_languages).toBe('de-DE,de,en-US,en');
+  expect(fs.existsSync(path.join(daemonProfilesDir, 'ud-default-chrome'))).toBe(false);
+
+  // --profile wins over it, and so does --isolated (the daemon refuses the two together).
+  const named = test.info().outputPath('flag-profile');
+  expect((await resolve(request({ _: ['open'], profile: named }, { daemonProfilesDir, userConfig: userConfig() }))).launch!.profileDir).toBe(named);
+  const isolated = await resolve(request({ _: ['open'], isolated: true }, { daemonProfilesDir, userConfig: userConfig() }));
+  expect(isolated.daemonConfig.browser!.userDataDir).toBeUndefined();
+  expect(isolated.launch!.profileDir).toBeUndefined();
+  // stealth.isolated and an explicit --isolated both win over every profile setting.
+  const fromStealth = await resolve(request({ _: ['open'] }, { daemonProfilesDir, userConfig: { browser: { userDataDir }, stealth: { isolated: true } } }));
+  expect(fromStealth.daemonConfig.browser!.isolated).toBe(true);
+  expect(fromStealth.daemonConfig.browser!.userDataDir).toBeUndefined();
+  expect(fromStealth.launch!.profileDir).toBeUndefined();
+  const bothFlags = await resolve(request({ _: ['open'], isolated: true, profile: named }, { daemonProfilesDir, userConfig: userConfig() }));
+  expect(bothFlags.daemonConfig.browser!.userDataDir).toBeUndefined();
+  expect(bothFlags.daemonFlags.profile).toBeUndefined();
+  expect(bothFlags.launch!.profileDir).toBeUndefined();
+});
+
+test('ignoreDefaultArgs cannot strip the automation, headless or debugging switches', async () => {
+  const resolve = createLaunchProfileResolver(deps());
+  const some = await resolve(request({ _: ['open'] }, { userConfig: { browser: { launchOptions: { ignoreDefaultArgs: ['--disable-blink-features=AutomationControlled', '--headless', '--remote-debugging-pipe', '--foo'] } } } }));
+  expect(some.daemonConfig.browser!.launchOptions!.ignoreDefaultArgs).toEqual(['--foo', '--hide-scrollbars']);
+  expect(some.warnings).toContainEqual(expect.objectContaining({ key: 'ignored-default-args', severity: 'HIGH', message: expect.stringContaining('kept --disable-blink-features=AutomationControlled, --remote-debugging-pipe, --headless') }));
+  // `true` would open the user's own Chrome profile with nothing attached to it.
+  await expect(resolve(request({ _: ['open'], headed: true }, { userConfig: { browser: { launchOptions: { ignoreDefaultArgs: true } } } }))).rejects.toThrow(/ignoreDefaultArgs: true also removes --user-data-dir and --remote-debugging-pipe/);
+  const complete = await resolve(request({ _: ['open'], headed: true }, { userConfig: { browser: { launchOptions: { ignoreDefaultArgs: true, args: ['--user-data-dir=/p', '--remote-debugging-pipe'] } } } }));
+  expect(complete.daemonConfig.browser!.launchOptions!.ignoreDefaultArgs).toBe(true);
+  expect(keys(complete)).toEqual(['ignored-default-args', 'extra-arg']);
+});
+
+test('a proxy written into the config goes through the same proxy and geo path as --proxy', async () => {
+  const profile = await createLaunchProfileResolver(deps())(request({ _: ['open'], headed: true }, { userConfig: { browser: { contextOptions: { proxy: { server: 'http://proxy:3128', username: 'u', password: 'p', bypass: 'localhost' } } } } }));
+  const browser = profile.daemonConfig.browser!;
+  expect(browser.launchOptions!.proxy).toEqual({ server: 'http://proxy:3128', bypass: 'localhost' });
+  expect(browser.contextOptions!.proxy).toEqual({ server: 'http://proxy:3128', username: 'u', password: 'p', bypass: 'localhost' });
+  expect(browser.launchOptions!.args).toContain(webrtcPolicyArg);
+  expect(profile.env).toEqual({ TZ: 'Europe/Berlin' });
+  expect(browser.launchOptions!.args).toContain('--lang=de-DE');
+  expect(browser.contextOptions!.geolocation).toEqual({ latitude: 52.5, longitude: 13.4, accuracy: 100 });
+  expect(profile.warnings).toEqual([]);
+});
+
+test('switches from the config are vetted like --extra-arg, and none of them brings the automation flag back', async () => {
+  const launch = (args: string[], flags: object = {}) => createLaunchProfileResolver(deps())(request({ _: ['open'], headed: true, ...flags }, { userConfig: { browser: { launchOptions: { args } } } }));
+  expect(keys(await launch(['--window-size=800,600', '--test-type=x']))).toEqual([]);
+  const unvetted = await launch(['--foo'], { 'extra-arg': '--bar' });
+  expect(unvetted.warnings).toEqual([expect.objectContaining({ key: 'extra-arg', message: expect.stringContaining('--foo --bar') })]);
+  expect(keys(await launch(['--enable-automation']))).toEqual(['extra-arg', 'automation-switch']);
+  expect(keys(await launch([], { 'extra-arg': '--user-agent=X' }))).toEqual(['extra-arg', 'user-agent']);
+
+  expect((await launch(['--disable-blink-features=Foo'])).daemonConfig.browser!.launchOptions!.args).toContain('--disable-blink-features=Foo,AutomationControlled');
+  expect(keepAutomationControlledOff(['--disable-blink-features', '--disable-blink-features=AutomationControlled,Foo', '--x'])).toEqual(['--disable-blink-features=AutomationControlled', '--disable-blink-features=AutomationControlled,Foo', '--x']);
+});
+
+test('page-visible settings of the config file warn like their flags', async () => {
+  const open = async (config: UserConfigLayer, flags: object = {}, platform: NodeJS.Platform = 'linux') => keys(await createLaunchProfileResolver(deps({ platform }))(request({ _: ['open'], headed: true, ...flags }, { userConfig: config })));
+  expect(await open({ browser: { initScript: ['/x.js'] } })).toEqual(['init-script-route']);
+  expect(await open({ network: { blockedOrigins: ['https://ads.example'] } })).toEqual(['route-cache']);
+  expect(await open({ network: { allowedOrigins: [] }, browser: { contextOptions: { colorScheme: null } } })).toEqual([]);
+  expect(await open({ browser: { contextOptions: { colorScheme: 'dark', hasTouch: true } } })).toEqual(['media-emulation', 'device-emulation']);
+  expect(await open({ browser: { contextOptions: { locale: 'de-DE', timezoneId: 'Europe/Berlin', permissions: ['geolocation'] } } })).toEqual(['timezone-emulation', 'locale-emulation', 'granted-permissions']);
+  expect(await open({ browser: { contextOptions: { geolocation: { latitude: 1, longitude: 2 } } } })).toEqual(['manual-geo']);
+  // One warning, not two, where the flag is emulated as well.
+  expect(await open({ browser: { contextOptions: { timezoneId: 'Europe/Berlin' } } }, { timezone: 'Asia/Tokyo' }, 'win32')).toEqual(['timezone-emulation']);
+  expect(await open({ browser: { initScript: ['/x.js'] } }, { cdp: 'http://localhost:9222' })).toEqual(['cdp-attach', 'init-script-route']);
 });
 
 test('accept language list and preference writing preserve existing preferences', () => {

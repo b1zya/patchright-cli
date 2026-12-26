@@ -27,6 +27,7 @@ export type LeakKey =
   | 'headless'
   | 'headless-user-agent'
   | 'headless-user-agent-unknown'
+  | 'headless-user-agent-disabled'
   | 'headless-screen'
   | 'custom-executable'
   | 'device-emulation'
@@ -37,10 +38,10 @@ export type LeakKey =
   | 'viewport-emulation'
   | 'media-emulation'
   | 'route-cache'
-  | 'route-shadows-init'
   | 'route-fetch'
   | 'init-script-route'
   | 'main-world-eval'
+  | 'cdp-session'
   | 'console-unavailable'
   | 'highlight-dom'
   | 'recorder-injection'
@@ -49,6 +50,9 @@ export type LeakKey =
   | 'channel-changed'
   | 'humanize-limits'
   | 'extra-arg'
+  | 'ignored-default-args'
+  | 'automation-switch'
+  | 'granted-permissions'
   | 'no-focus-emulation'
   | 'run-code-emulation';
 
@@ -58,7 +62,7 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   'bundled-chromium': {
     severity: 'HIGH',
     unsilenceable: true,
-    message: 'Using the bundled Chromium: it exposes "Chromium"/"Chrome for Testing" brands and lacks H.264/Widevine. Install Google Chrome (or Microsoft Edge) for a real-browser fingerprint.',
+    message: 'Using the bundled Chromium: it exposes "Chromium"/"Chrome for Testing" brands and lacks H.264/Widevine. Install Google Chrome (or Microsoft Edge) for standard browser branding and media codecs.',
   },
   'proxy-without-geoip': {
     severity: 'HIGH',
@@ -71,19 +75,23 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   },
   'headless': {
     severity: 'MEDIUM',
-    message: 'Headless is more detectable (font metrics, software WebGL, a fixed viewport) and you are behind a proxy, so this looks anti-detection-sensitive. For a protected or anti-bot site, run --headed on a display (xvfb-run -a on a headless Linux host). Headless is fine for ordinary research, scraping and inspection.',
+    message: 'Headless Chrome differs from headed Chrome (font metrics, software WebGL, a fixed viewport), and you are behind a proxy, so the session needs region-consistent settings. For a site that rejects or challenges headless browsers, run --headed on a display (xvfb-run -a on a headless Linux host). Headless is fine for ordinary research, reading and inspection.',
   },
   'headless-user-agent': {
     severity: 'INFO',
-    message: 'The user agent is the headed name of this build, not HeadlessChrome; --no-headless-user-agent keeps the raw one.',
+    message: 'Headless session: the user agent is the headed name of this build, not HeadlessChrome; some sites still reject or verify headless browsers differently, so use --headed when the task needs a visible window. --no-headless-user-agent keeps the raw one.',
   },
   'headless-screen': {
     severity: 'INFO',
-    message: 'No display to measure here, so headless presents a common desktop of this platform instead of the fixed 800x600 every detector knows; --window-size, or --screen-info through --extra-arg, sets another.',
+    message: 'No display to measure here, so headless presents a common desktop of this platform instead of the fixed 800x600 compatibility checks look for; --window-size, or --screen-info through --extra-arg, sets another.',
   },
   'headless-user-agent-unknown': {
     severity: 'MEDIUM',
-    message: 'Browser version unknown, so the user agent still says HeadlessChrome, which every detector flags; run --headed or set browser.contextOptions.userAgent.',
+    message: 'Browser version unknown, so the user agent still says HeadlessChrome, which many sites treat as an automated browser; run --headed or set browser.contextOptions.userAgent.',
+  },
+  'headless-user-agent-disabled': {
+    severity: 'HIGH',
+    message: 'Headless Chrome reports HeadlessChrome in navigator.userAgent, in workers and in request headers, which many sites treat as an automated browser; --no-headless-user-agent (or stealth.headlessUserAgent: false) keeps that name. Drop the opt-out to present the headed name of the same build.',
   },
   'custom-executable': {
     severity: 'LOW',
@@ -91,7 +99,7 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   },
   'device-emulation': {
     severity: 'HIGH',
-    message: 'Device emulation fabricates the user agent, client hints, touch and screen metrics on a desktop Chrome; the contradictions are detectable.',
+    message: 'Device emulation fabricates the user agent, client hints, touch and screen metrics on a desktop Chrome; the mismatches are visible to sites that check browser consistency.',
   },
   'user-agent': {
     severity: 'HIGH',
@@ -103,11 +111,11 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   },
   'timezone-emulation': {
     severity: 'MEDIUM',
-    message: 'The timezone is applied through CDP emulation (Windows has no per-process TZ); out-of-process workers may disagree with the main thread.',
+    message: 'The timezone is applied through CDP emulation (on Windows there is no per-process TZ); out-of-process workers may disagree with the main thread.',
   },
   'locale-emulation': {
     severity: 'LOW',
-    message: 'The locale is applied through CDP emulation (macOS ignores --lang); navigator.languages may end up with a single entry.',
+    message: 'The locale is applied through CDP emulation (macOS ignores --lang, an isolated session has no profile to write it to); navigator.languages may end up with a single entry.',
   },
   'viewport-emulation': {
     severity: 'MEDIUM',
@@ -121,21 +129,21 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
     severity: 'LOW',
     message: 'While routes are installed the browser cache is disabled; repeat visits refetch everything.',
   },
-  'route-shadows-init': {
-    severity: 'MEDIUM',
-    message: 'Document requests matching this route skip init-script injection.',
-  },
   'route-fetch': {
     severity: 'MEDIUM',
     message: 'This route fetches the real response from Node instead of Chrome (--upstream, or --allow-origin without a mocked body); the server sees a TLS and HTTP fingerprint that is not the browser.',
   },
   'init-script-route': {
     severity: 'MEDIUM',
-    message: 'Init scripts, exposed functions and clock.install make patchright rewrite every HTML document through a catch-all route for the rest of the session (timing-attack surface).',
+    message: 'Init scripts, exposed functions and clock.install run in the page main world of every document for the rest of the session: the globals they leave (an exposed function, __pwClock) and anything they patch are visible to page scripts.',
   },
   'main-world-eval': {
     severity: 'LOW',
     message: 'Running in the page main world: side effects and stack frames are observable by page scripts, the page CSP applies and the page counts as activated by the user (navigator.userActivation).',
+  },
+  'cdp-session': {
+    severity: 'MEDIUM',
+    message: 'This code opens a CDP session of its own; commands sent through it (Runtime.enable, Emulation.*, Fetch.*, Page.addScriptToEvaluateOnNewDocument, ...) bypass the driver defaults and can change what the page sees.',
   },
   'console-unavailable': {
     severity: 'INFO',
@@ -143,15 +151,15 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   },
   'highlight-dom': {
     severity: 'MEDIUM',
-    message: 'This injects overlay DOM into the page, visible to MutationObserver-based scripts.',
+    message: 'This adds elements to the page DOM, visible to MutationObserver-based scripts.',
   },
   'recorder-injection': {
     severity: 'HIGH',
-    message: 'The recorder installs a `__pw_recorder` binding on the page main world and an overlay element on every page until `recording-stop`; a script that enumerates window properties sees it. Record on your own pages, not on a protected one.',
+    message: 'The recorder installs a `__pw_recorder` binding on the page main world and an overlay element on every page until `recording-stop`; a script that enumerates window properties sees it. Record on your own pages or sites you are authorized to use.',
   },
   'tracing': {
     severity: 'LOW',
-    message: 'Tracing snapshots the DOM from the utility world on every action; heavy and observable through timing.',
+    message: 'Tracing snapshots the DOM from the utility world on every action; it is heavy and affects page timing.',
   },
   'cdp-attach': {
     severity: 'LOW',
@@ -163,11 +171,23 @@ export const catalog: Record<LeakKey, CatalogEntry> = {
   },
   'humanize-limits': {
     severity: 'INFO',
-    message: 'Humanized input is a client-side Bézier path over CDP input events; it is not OS-level input and does not defeat event-provenance checks.',
+    message: 'Natural input is a client-side Bézier path over CDP input events; it runs inside Chrome, not the operating system, and events keep their CDP provenance.',
   },
   'extra-arg': {
     severity: 'LOW',
     message: 'Unvetted Chromium switch passed through.',
+  },
+  'ignored-default-args': {
+    severity: 'HIGH',
+    message: 'browser.launchOptions.ignoreDefaultArgs removes Playwright\'s default Chromium switches; most of them keep the browser looking ordinary or keep it launchable. List only the switches you need instead, and keep the automation switch.',
+  },
+  'automation-switch': {
+    severity: 'HIGH',
+    message: '--enable-automation starts Chrome in its automation mode, which Patchright leaves out on purpose; navigator.webdriver then hangs on the blink switch alone. Remove it.',
+  },
+  'granted-permissions': {
+    severity: 'LOW',
+    message: 'Permissions are granted to every origin before any site asked: navigator.permissions reports "granted" on a first visit, which a real profile does not.',
   },
   'no-focus-emulation': {
     severity: 'LOW',

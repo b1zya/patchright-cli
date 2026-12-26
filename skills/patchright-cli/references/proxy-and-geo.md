@@ -1,4 +1,6 @@
-# Proxy, geoip, timezone and language
+# Proxy, geoip and regional settings
+
+Use a proxy when the task needs the browser to come from another network region (for example regional testing, access from the user's normal region, or network isolation). Pass the proxy the task provides.
 
 ## Proxy syntax
 
@@ -21,9 +23,9 @@ With `--proxy`, geoip is on unless you pass `--no-geoip`. Before the browser sta
 | timezone | Linux/macOS: `TZ` in the browser environment; Windows: CDP timezone emulation (warns) | `Intl.DateTimeFormat().resolvedOptions().timeZone`, `Date` offsets, workers |
 | language | `--lang=<locale>` plus `intl.accept_languages` in the profile (macOS: CDP locale, warns) | `navigator.language`, `navigator.languages` (several entries), `Accept-Language` |
 | geolocation | context geolocation, no permission grant | only if the page asks and the user allows; `--grant=geolocation` pre-grants (unusual) |
-| WebRTC | `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` | no host candidates that would reveal the real IP |
+| WebRTC | `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` | WebRTC uses only the proxied route |
 
-The language comes from a country-to-locale table (majority language: US→en-US, DE→de-DE, BR→pt-BR, CH→de-CH, ...). Override it when the identity should speak something else.
+The language comes from a country-to-locale table (majority language: US→en-US, DE→de-DE, BR→pt-BR, CH→de-CH, ...). Override it when the session should present another language.
 
 ## Overrides and their warnings
 
@@ -36,11 +38,11 @@ patchright-cli open --proxy=http://p:3128 --no-geoip
 patchright-cli open --geoip
 ```
 
-If the lookup fails (`geoip-failed`), the host timezone and language stay; treat the session as mismatched with the IP.
+If the lookup fails (`geoip-failed`), the host timezone and language stay; the session is then inconsistent with the proxy's region.
 
 ## Rotating vs sticky proxies
 
-Use sticky (session) proxies: an identity whose exit IP changes between requests contradicts its own timezone and looks like an account shared across countries. Rotating-per-request proxies are incompatible with coherence and with most login flows.
+Use sticky (session) proxies: when the exit IP changes between requests, the session's timezone and language no longer match, and login flows generally expect a stable address. Rotating-per-request proxies are incompatible with that consistency and with most login flows.
 
 ## Verifying coherence
 

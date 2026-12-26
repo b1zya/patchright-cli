@@ -242,9 +242,9 @@ export async function buildEnvironmentReport(deps: EnvDeps): Promise<Environment
     }
   }
   if (!browser)
-    recommendations.push({ key: 'no-browser', message: 'No Chromium-based browser found: install Google Chrome or Microsoft Edge, or `patchright-cli install-browser chromium` (detectable fallback).' });
+    recommendations.push({ key: 'no-browser', message: 'No Chromium-based browser found: install Google Chrome or Microsoft Edge, or `patchright-cli install-browser chromium` (bundled fallback, warns).' });
   else if (browser.channel === 'chromium')
-    recommendations.push({ key: 'bundled-chromium', message: 'Only the bundled Chromium is available; it is detectable. Install Google Chrome or Microsoft Edge.' });
+    recommendations.push({ key: 'bundled-chromium', message: 'Only the bundled Chromium is available; it differs in brand and codecs. Install Google Chrome or Microsoft Edge.' });
 
   // Shell rules.
   switch (shell.name) {
@@ -296,7 +296,7 @@ export async function buildEnvironmentReport(deps: EnvDeps): Promise<Environment
     const headedNote = display.humanVisible
       ? 'a display is available, so add `--headed` when the task needs it'
       : 'the display here is virtual (not human-visible), so `--headed` renders but nobody watches it — add it only when a step still needs a real GUI';
-    rules.push('Mode: `open` runs headless by default (no window; works on servers and in isolation); ' + headedNote + ' for interactive login, CAPTCHAs, manual inspection, debugging you must watch, or a site that blocks headless. Do not add `--headed` just for stealth; pick the least intrusive mode the task allows.');
+    rules.push('Mode: `open` runs headless by default (no window; works on servers and in isolation); ' + headedNote + ' for interactive login, CAPTCHAs, manual inspection, debugging you must watch, or a site that rejects headless browsers. Do not add `--headed` just to run in a window; pick the least intrusive mode the task allows.');
   }
   if (sandbox.signals.length)
     rules.push(`Detected: ${sandbox.signals.join(', ')}. Expect no network unless granted, no display unless provided (xvfb), and writes only under the workspace.`);

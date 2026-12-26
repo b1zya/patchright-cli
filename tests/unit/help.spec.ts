@@ -68,9 +68,9 @@ test('client-only flags and commands are documented and parseable', () => {
     expect(help.commands[name].help).toContain(`patchright-cli ${name}`);
     expect(help.global).toMatch(new RegExp(`^  ${name}\\s{2,}\\S`, 'm'));
   }
-  const stealthIndex = help.global.indexOf('Stealth:');
-  expect(stealthIndex).toBeGreaterThan(0);
-  expect(stealthIndex).toBeLessThan(help.global.indexOf('Browser sessions:'));
+  const diagnosticsIndex = help.global.indexOf('Environment and diagnostics:');
+  expect(diagnosticsIndex).toBeGreaterThan(0);
+  expect(diagnosticsIndex).toBeLessThan(help.global.indexOf('Browser sessions:'));
 });
 
 test('every upstream command is either kept or explicitly removed', () => {

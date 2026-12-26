@@ -23,7 +23,7 @@ import { catalog } from '../../src/stealth/warnings';
 
 import type { CommandContext } from '../../src/stealth';
 
-function ctx(options: { headless?: boolean, initScript?: string[], secrets?: Record<string, string> } = {}): CommandContext {
+function ctx(options: { headless?: boolean, secrets?: Record<string, string> } = {}): CommandContext {
   const entry = options.headless === undefined ? undefined : { config: { browser: { launchOptions: { headless: options.headless } } } };
   return {
     args: { _: [] },
@@ -31,7 +31,7 @@ function ctx(options: { headless?: boolean, initScript?: string[], secrets?: Rec
     clientInfo: { daemonProfilesDir: test.info().outputPath('daemon') } as any,
     registry: { entry: () => entry } as any,
     output: {} as any,
-    userConfig: { ...(options.initScript ? { browser: { initScript: options.initScript } } : {}), ...(options.secrets ? { secrets: options.secrets } : {}) },
+    userConfig: options.secrets ? { secrets: options.secrets } : {},
     runInSession: async () => '',
   };
 }
@@ -75,6 +75,18 @@ test('run-code: refuses stealth-breaking code, warns about route-installing and 
   expect(scanRunCode('async page => page.context().addInitScript(() => 1)', false)).toEqual({ warnings: [expect.objectContaining({ key: 'init-script-route' })] });
   expect(scanRunCode('async page => page.setViewportSize({ width: 1, height: 1 })', false).warnings.map(w => w.key)).toEqual(['run-code-emulation']);
   expect(scanRunCode('async page => page.title()', false)).toEqual({ warnings: [] });
+  for (const [code, key] of [
+    ['page.evaluate(() => 1, undefined, { isolatedContext: false })', 'main-world-eval'],
+    [`page.route('**/x', r => r.abort())`, 'route-cache'],
+    [`page.context().routeFromHAR('a.har')`, 'route-cache'],
+    [`page.routeWebSocket('**', () => {})`, 'init-script-route'],
+    [`page.context().tracing.start({})`, 'tracing'],
+    ['page.addScriptTag({ content: \'1\' })', 'highlight-dom'],
+    ['page.context().newCDPSession(page)', 'cdp-session'],
+    ['page.context().browser().newBrowserCDPSession()', 'cdp-session'],
+  ])
+    expect(scanRunCode(`async page => ${code}`, false).warnings.map(w => w.key), code).toEqual([key]);
+  expect(scanRunCode(`async page => page.unroute('**/x')`, false)).toEqual({ warnings: [] });
 
   expect(guardCommand('run-code', { _: ['run-code', 'async page => page.unrouteAll()'] }, ctx())).toEqual({ kind: 'deny', message: expect.stringContaining('--force') });
   expect(guardCommand('run-code', { _: ['run-code', 'async page => page.unrouteAll()'], force: true }, ctx())).toEqual({ kind: 'allow', warnings: [] });
@@ -120,7 +132,6 @@ test('media emulation warns, clearing it and webmcp stay silent', () => {
 
 test('route, highlight, tracing and pdf policies', () => {
   expect(keys(guardCommand('route', { _: ['route', '**/api'] }, ctx()))).toEqual(['route-cache']);
-  expect(keys(guardCommand('route', { _: ['route', '**/api'] }, ctx({ initScript: ['/x.js'] })))).toEqual(['route-cache', 'route-shadows-init']);
   const route = (flags: object) => keys(guardCommand('route', { _: ['route', '**/api'], ...flags }, ctx()));
   expect(route({ upstream: 'https://example.com/a.js' })).toEqual(['route-cache', 'route-fetch']);
   expect(route({ 'allow-origin': '*' })).toEqual(['route-cache', 'route-fetch']);

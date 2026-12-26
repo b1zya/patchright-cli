@@ -15,7 +15,7 @@ Read this when `patchright-cli env` reports no display or a virtual one, when `-
 |---|---|---|
 | no `DISPLAY` or `WAYLAND_DISPLAY` (server, container, CI, SSH) | the default (headless) runs; `--headed` is refused with the reason | keep the default; for a task that truly needs a window, `xvfb-run -a patchright-cli ...` (install `xvfb`) |
 | display from `xvfb-run` | `env` says available but not human-visible; `--headed` renders off-screen | fine for a site that only renders headed; `wait-for-user` still refuses, because nobody can see that screen (an Xvfb started by hand, without `xvfb-run`, is indistinguishable from a real screen in the environment and counts as visible) |
-| first run on a bare server: `error while loading shared libraries` (`libnss3`, `libatk`, `libgbm`, ...) | Chrome's system libraries are missing; headless needs the same set as headed | install Google Chrome from its `.deb`/`.rpm` (it pulls them in), or `patchright-cli install-browser chromium --with-deps` (bundled Chromium, detectable) |
+| first run on a bare server: `error while loading shared libraries` (`libnss3`, `libatk`, `libgbm`, ...) | Chrome's system libraries are missing; headless needs the same set as headed | install Google Chrome from its `.deb`/`.rpm` (it pulls them in), or `patchright-cli install-browser chromium --with-deps` (bundled Chromium, warns) |
 | running as root in a container: `Running as root without --no-sandbox is not supported` | Chromium refuses; the tool never adds `--no-sandbox` itself | run the container as a non-root user; knowingly, `patchright-cli open --extra-arg=--no-sandbox` (warns) |
 
 ## Windows

@@ -1,10 +1,11 @@
-# Self-test and detectors
+# Self-test and compatibility checks
 
 ```bash
 patchright-cli selftest                      # default launch profile
 patchright-cli selftest --proxy=http://...   # same, behind a proxy (adds the geo group)
-patchright-cli selftest --headless           # see what headless costs
-patchright-cli selftest --online             # then tour the public detector pages
+patchright-cli selftest --headless           # see what headless changes
+patchright-cli selftest --online             # then visit the public compatibility check pages
+patchright-cli selftest --strict             # exit 1 on any FAIL, including non-critical headless differences
 patchright-cli selftest --json
 ```
 
@@ -18,19 +19,19 @@ patchright-cli selftest --json
 | tamper | native `toString` of key getters and methods (`hardwareConcurrency`, `screen.width`, `getImageData`, `getChannelData`, `getTimezoneOffset`, `resolvedOptions`, `Function.prototype.toString`); `navigator` has no own properties; canvas output stable across two passes | yes |
 | headless | outer window dimensions; viewport differs from the screen; CSS `ActiveText` is not the headless red; hardware WebGL renderer; no `Headless` in the UA; fine pointer and hover media queries; several `navigator.languages`; `navigator.language` agrees with the Intl locale; notification permission consistency; focus (info) | no |
 | workers | a dedicated worker reports the same user agent, platform, hardware concurrency, language and timezone as the main thread | yes |
-| signals | platform vs user agent; desktop touch points; integer screen size; screen fits viewport; plausible hardware concurrency and color depth; taskbar space (info) | no |
+| signals | platform vs user agent; desktop touch points; integer screen size; screen fits viewport; plausible hardware concurrency and color depth; HTTP `User-Agent` and `Accept-Language` headers match the page; taskbar space (info) | no |
 | cache | an asset is served from cache on reload (routes disable the cache; Patchright keeps it otherwise) | no |
 | geo | browser timezone and language match the identity derived from the proxy exit IP (skipped without proxy/geoip) | yes |
 
 ## Reading results
 
 - `PASS`/`FAIL` are asserted, `INFO` is reported for you to judge, `SKIP` did not apply.
-- Expected `WARN`-class results on some machines: a software WebGL renderer inside a VM without GPU passthrough, `availWidth === width` on setups without a taskbar. Neither is critical, both are visible to detectors.
+- Expected differences on some machines: a software WebGL renderer inside a VM without GPU passthrough, `availWidth === width` on setups without a taskbar. Neither is critical, and both are visible to sites that check browser consistency.
 - A failure in `automation` or `tamper` on a default launch means the environment is broken: run `doctor`, look at the stray config files and ignored environment overrides it reports, and make sure a real Chrome is installed.
 
-## Online detectors
+## Public compatibility pages
 
-`--online` opens each site in the same session, waits eight seconds and saves `selftest-<site>.png` in the output directory (`.patchright-cli/`). Nothing is scraped; read the screenshots. Run this from a residential connection: datacenter IPs are challenged regardless of the browser.
+`--online` opens each site in the same session, waits eight seconds and saves `selftest-<site>.png` in the output directory (`.patchright-cli/`). Nothing is scraped; read the screenshots. Run this from a normal network connection: datacenter IPs may be challenged regardless of the browser.
 
 | site | expected |
 |---|---|

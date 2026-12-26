@@ -128,5 +128,5 @@ export function resolveChannel(requested: string | undefined, find: ExecutableFi
     if (executablePath)
       return { channel, executablePath, fallback: channel === 'chromium' };
   }
-  throw new Error('No Chromium-based browser found. Install Google Chrome or Microsoft Edge, or run `patchright-cli install-browser chromium` (detectable fallback).');
+  throw new Error('No Chromium-based browser found. Install Google Chrome or Microsoft Edge, or run `patchright-cli install-browser chromium` (bundled fallback, warns).');
 }

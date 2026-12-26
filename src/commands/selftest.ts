@@ -92,6 +92,9 @@ async function startPageServer(): Promise<{ server: http.Server, baseUrl: string
     if (url.startsWith('/asset.js')) {
       res.writeHead(200, { 'content-type': 'application/javascript', 'cache-control': 'max-age=3600' });
       res.end(selftestAsset);
+    } else if (url.startsWith('/echo')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(req.headers));
     } else if (url.startsWith('/frame')) {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end(selftestFrame);
@@ -161,7 +164,7 @@ export function renderReport(report: SelftestReport): string {
   const s = report.summary;
   lines.push('', `${s.passed} passed, ${s.failed} failed (${s.criticalFailures} critical), ${s.info} info, ${s.skipped} skipped`);
   if (report.online?.length) {
-    lines.push('', '### Online detectors (read the screenshots; nothing is scraped)');
+    lines.push('', '### Compatibility check pages (read the screenshots; nothing is scraped)');
     for (const site of report.online)
       lines.push(`- ${site.name}: ${site.url}${site.screenshot ? ` -> ${site.screenshot}` : ''}${site.error ? ` (error: ${site.error})` : ''}`, `  expected: ${site.reading}`);
   }
@@ -252,7 +255,7 @@ export const selftestCommand: ClientCommand = {
   async run(ctx) {
     const report = await runSelftest(ctx);
     ctx.output.toolResult(ctx.output.json ? JSON.stringify(report, null, 2) : renderReport(report));
-    if (report.summary.criticalFailures > 0)
+    if (report.summary.criticalFailures > 0 || (ctx.args.strict === true && report.summary.failed > 0))
       process.exitCode = 1;
   },
 };

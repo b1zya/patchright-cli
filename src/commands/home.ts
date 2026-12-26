@@ -188,7 +188,7 @@ function describeSession(session: HomeSession): string[] {
 }
 
 export function renderHome(data: HomeData): string {
-  const lines = [`patchright-cli ${data.version} (patchright-core ${data.core}) - anti-detection browser automation for AI agents`];
+  const lines = [`patchright-cli ${data.version} (patchright-core ${data.core}) - browser automation for AI agents`];
   if (data.skill)
     lines.push(`Agent skill: ${data.skill}`);
   lines.push('');

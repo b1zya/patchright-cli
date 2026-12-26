@@ -1,23 +1,27 @@
 ---
 name: patchright-cli
-description: Anti-detection browser automation for AI agents — real Chrome via Patchright, one persistent identity per session, proxy-aware timezone and language, humanized mouse and typing. Use when a site has bot detection or anti-bot gates (Cloudflare, Akamai, DataDome, Kasada, PerimeterX, Turnstile, reCAPTCHA, "Access denied", fingerprint checks); to browse, scrape or log in "undetected", "like a human" or without being blocked; for a proxy (HTTP/SOCKS5), a manual timezone or an identity kept between runs; to check how a browser looks to detectors (sannysoft, CreepJS); for any question about patchright-cli itself (flags, warnings, the missing console, reading page state); and for loosely phrased browser tasks when patchright-cli is the browser CLI installed. Not for writing browser test suites, Firefox/WebKit/Camoufox, another browser tool the user names for their own site, solving CAPTCHAs, explaining detection without automating, or debugging a page's own console output.
+description: Browser automation for AI agents using real Google Chrome through Patchright - reliable navigation, snapshots, forms, downloads, tabs, storage, network inspection and data extraction, including on sites that reject plain headless browsers. Use for QA and browser tasks, reading public pages, working in the user's own profile or account, keeping a profile's regional language and timezone consistent with a proxy, and optional natural input pacing. Does not solve CAPTCHAs; hand challenges to the user with wait-for-user.
 allowed-tools: Bash(patchright-cli:*)
 ---
 
-# Anti-detection browser automation with patchright-cli
+# Browser automation with patchright-cli
 
-patchright-cli drives a real Google Chrome through Patchright, a browser driver patched to remove the protocol leaks automation is detected by. It runs headless by default and opens a visible window only when the task needs one. Every session keeps a persistent profile (its identity), and a background daemon keeps the browser open between commands.
+patchright-cli drives a real Google Chrome through Patchright for browser tasks. It runs headless by default and opens a visible window only when the task needs one. Every session keeps a persistent profile, and a background daemon keeps the browser open between commands.
 
 ## The contract
 
-### What the tool guarantees by default
+### What the tool gives you by default
 
 - Real Google Chrome (Edge as the fallback), headless by default and a maximized visible window with `--headed`, with the real OS color scheme and motion preferences; no `--enable-automation`, `navigator.webdriver` is `false`.
-- No `Runtime.enable`, no `__playwright*`/`cdc_*` globals, no prototype patching: pages see an untouched Chrome.
+- No `Runtime.enable`, no `__playwright*`/`cdc_*` globals, no prototype patching: pages see an unchanged Chrome runtime.
 - A persistent profile per session name, so cookies, storage, cache and history survive between commands and between runs.
-- No user-agent, locale, timezone or viewport overrides unless you ask for them.
-- `--proxy` derives a coherent timezone, language and geolocation from the exit IP.
-- A `LeakWarning` on stderr every time you weaken any of this.
+- No locale, timezone or viewport overrides unless you ask for them; the user agent is Chrome's own, and headless presents the headed name of the same build.
+- `--proxy` derives consistent timezone, language and geolocation for the proxy's region.
+- A warning on stderr (`LeakWarning(...)`) every time a setting changes the browser's defaults.
+
+### What it is for
+
+Open pages, read and extract their contents, take snapshots and screenshots, fill forms, click through flows, manage tabs and storage, and keep a persistent browser profile between runs. When a site shows a challenge that blocks a step, hand the browser window over with `wait-for-user` in a headed session or report what you see; the tool does not solve CAPTCHAs itself.
 
 ### What you must not do
 
@@ -28,14 +32,14 @@ patchright-cli drives a real Google Chrome through Patchright, a browser driver 
 | `--headed` when `env` shows no display | Chrome cannot draw; the CLI refuses with the reason | let the default (headless) run, or `xvfb-run -a` on Linux |
 | `console` | `console.*` calls and uncaught exceptions from page scripts are not captured: Patchright never sends `Runtime.enable`, and patchright-cli does not re-enable it; browser-level entries (failed requests, CSP violations) are still listed | `eval --main-world "() => ..."` or `run-code` to read application state; a console/error hook installed with `eval --main-world` when you need the page's own logs |
 | assume `eval` sees page globals | `eval` runs in an isolated world by default | add `--main-world` when you need `window.*` of the page |
-| `run-code` with `unrouteAll()` or `Runtime.enable` | refused: they break the stealth patches | unroute specific patterns; never re-enable Runtime |
-| `resize`, `--device`, `--mobile`, `--locale`/`--timezone` by hand on protected pages | detectable emulation, or a mismatch with the IP | only when the task needs it; expect a warning |
-| `attach --extension`, `--cdp=extension://...` | not supported | `attach --cdp=...` (your browser, your leaks) |
+| `run-code` with `unrouteAll()` or `Runtime.enable` | refused: the first drops every route and network limit of the session, the second is the call that exposes page execution contexts | unroute specific patterns; never re-enable Runtime |
+| `resize`, `--device`, `--mobile`, `--locale`/`--timezone` by hand on compatibility-sensitive sites | visible emulation, or a mismatch with the proxy's region | only when the task needs it; expect a warning |
+| `attach --extension`, `--cdp=extension://...` | not supported | `attach --cdp=...` (your browser, your settings) |
 | `pdf` on a headed session | needs headless Chromium | the default headless session, `screenshot`, or a throwaway `open --headless --isolated` |
-| `highlight`, `video-show-actions`, `video-start --cursor`, `show --annotate` on protected pages | they inject DOM the page can observe | use them on your own pages |
-| `recording-start` on protected pages | the recorder adds a `__pw_recorder` binding to the page main world and an overlay element, on every page, until `recording-stop` | record on your own pages; drive a protected site with the normal commands |
-| mix proxies inside one session, or `state-load` another identity's state | burns the identity | one session = one identity = one proxy |
-| solve or repeatedly click CAPTCHAs / challenges | detectable and outside the tool's scope | wait, re-snapshot, report to the user |
+| `highlight`, `video-show-actions`, `video-start --cursor`, `show --annotate` on sites that check the DOM | they add overlay DOM the page can observe | use them on your own pages |
+| `recording-start` on sites that check the DOM | the recorder adds a `__pw_recorder` binding to the page main world and an overlay element, on every page, until `recording-stop` | record on your own pages; drive other sites with the normal commands |
+| mix proxies inside one session, or `state-load` another profile's state | breaks the session's continuity | one session = one profile = one proxy |
+| solve or repeatedly click CAPTCHAs / challenges | outside the tool's scope and the user's to answer | wait, re-snapshot, report to the user |
 
 ## Adapt to the system first
 
@@ -55,14 +59,14 @@ Sandboxes, permission modes that confirm every command (`batch` runs a whole flo
 
 ## Headless or headed: the least intrusive mode that does the job
 
-`open` is headless by default: no window, nothing steals focus, and it works on servers, in CI, in containers and over SSH. A visible window (`--headed`) is a deliberate choice for a concrete reason, never a stealth default. Decide in this order:
+`open` is headless by default: no window, nothing steals focus, and it works on servers, in CI, in containers and over SSH. A visible window (`--headed`) is a deliberate choice for a concrete reason. Decide in this order:
 
 1. **What the user asked for.** "Headless", "no window", "in the background" mean `--headless`; "show me", "open a window", "headful", "so I can see it" mean `--headed`. Honor it unless it is impossible. If `--headed` is refused because no display exists, tell the user that concrete limitation; never switch modes silently.
 2. **What the task needs.** Interactive login or a one-time code, a CAPTCHA or consent dialog the user must answer, `wait-for-user`, watching rendering, focus, popups or windows while debugging: `--headed`. `pdf` needs headless.
 3. **What the machine allows.** `env` says whether a display exists and whether a person could see it. With no display the default runs as is and `--headed` reports why it cannot (Linux: wrap the command in `xvfb-run -a`; macOS and Windows: run from the logged-in desktop session).
-4. **Otherwise, from the task.** Headless for looking at a public site, exploring a single-page app, reading DOM, selectors, network calls or APIs, gathering what a parser will need, testing scraping logic, deterministic checks, CI and repetitive runs. Headed when the site fails or renders differently headless, when a protection trips only in headless, or when the task is openly anti-bot-sensitive and a display is available.
+4. **Otherwise, from the task.** Headless for looking at a public site, exploring a single-page app, reading DOM, selectors, network calls or APIs, gathering what a parser will need, testing scraping logic, deterministic checks, CI and repetitive runs. Headed when the site fails or renders differently headless, when verification fails only in headless, or when the task needs a visible browser and a display is available.
 
-Do not open a window because a site "might" detect automation: real Chrome with a persistent profile is most of the anti-detection posture, Patchright's patches apply in both modes, and a headless session presents the headed user agent of the same build (`--no-headless-user-agent` keeps the raw one). Escalate to `--headed` on evidence (a block, a challenge, a page that only renders headed), and say why. `LeakWarning(headless)` appears only when headless meets `--proxy`, the one signal that the task is anti-detection-sensitive.
+Do not open a window just because a site might reject headless browsers: real Chrome with a persistent profile is the main compatibility baseline, Patchright's defaults apply in both modes, and a headless session presents the headed user agent of the same build (`--no-headless-user-agent` keeps the raw one and warns). Escalate to `--headed` on evidence (a block, a challenge, a page that only renders headed), and say why. `LeakWarning(headless)` appears only when headless meets `--proxy`, the one signal that the task needs region-consistent settings.
 
 ## Quick start
 
@@ -87,7 +91,7 @@ Most people phrase tasks loosely: "check whether my site works", "log in and loo
 - Report in the user's language, in plain words: what you did, what worked, what looked wrong (with the screenshot), what you did not try. Do not narrate refs, snapshots, sessions or warnings; mention a warning only when it changes the answer.
 - Logins: one test account the user gave you for their own site, enter it yourself (next section). A second factor, a consent dialog or anything you will not type: hand over in a visible window (`close`, then `open --headed`, then `wait-for-user`), not in the conversation.
 - "Test my form" on the user's own site: `open --isolated` keeps their real profile clean. "Check my account": the persistent profile, so they stay logged in next time.
-- A bot check: follow "Handling challenge pages" and tell the user in one sentence; do not turn a simple check into a stealth investigation.
+- A site challenge: follow "Handling challenge pages" and tell the user in one sentence; do not turn a simple check into an investigation.
 - Leave the browser as the user expects: `close` when done, unless they asked to keep it open (`--idle-timeout=0`; in an agent harness it otherwise closes after 30 idle minutes).
 
 ## Credentials the user gives you
@@ -122,7 +126,7 @@ patchright-cli profile-delete shop-login
 # without a name the session is "default"; or set PATCHRIGHT_CLI_SESSION=shop
 ```
 
-- Profiles are persistent by default; `open --isolated` gives a throwaway in-memory profile (a new identity every time, which looks like a new device on every login).
+- Profiles are persistent by default; `open --isolated` gives a throwaway in-memory profile: nothing survives `close`, and every open starts a fresh profile. Use a named profile (`--profile=<name>`) for an account that should keep its history.
 - Parallel sessions are parallel identities and parallel Chrome windows; tabs inside one session share the identity.
 - Pick a session name once per task and keep it (`login-acme`, `price-scan-42`); do not invent a new name for every command.
 - `--profile=<name>` opens a named identity from any session and any workspace (`--profile=acme-login`); one session holds it at a time, and `open` says which. `profile-list` shows them, `profile-delete <name>` removes one. A value with a path separator (`./dir`, `/abs/path`) is a profile directory.
@@ -144,7 +148,7 @@ patchright-cli open https://example.com --proxy=http://user:pass@proxy.example:3
 
 With `--proxy`, geoip is on: the exit IP's timezone, language (`navigator.languages`, `Accept-Language`) and coarse geolocation are applied before launch. `--no-geoip` keeps the host values and prints an unsilenceable warning. `--locale`/`--timezone` override the derived values. The proxy is passed on every `open` and never stored; the derived values are recorded in the identity. SOCKS5 works without credentials only. See [references/proxy-and-geo.md](references/proxy-and-geo.md).
 
-## Humanize
+## Natural input pacing
 
 ```bash
 patchright-cli open https://example.com --humanize
@@ -153,7 +157,7 @@ patchright-cli fill e7 "hello"     # clicks, clears, types character by characte
 patchright-cli click e5 --no-humanize   # the instant tool for this one command
 ```
 
-Opt-in per session (`--humanize`, or `stealth.humanize` in the config) or per command. Slower, and honest about its limit: events are still CDP input events, so event-provenance checks (Brotector-class) are not defeated.
+Opt-in per session (`--humanize`, or `stealth.humanize` in the config) or per command. It is slower and runs inside Chrome through CDP input events, not through the operating system, so events keep their CDP provenance; use it when natural pacing matters to the task, especially for forms and login flows on sites that reject abrupt input.
 
 ## Reading warnings
 
@@ -166,13 +170,13 @@ Warnings look like `[patchright-cli] LeakWarning(headless): ...` on stderr; with
 patchright-cli env
 # offline: automation markers, tampering, headless tells, worker consistency, geo coherence
 patchright-cli selftest
-# same, then open the public detector pages and save a screenshot of each
+# same, then open the public compatibility check pages and save a screenshot of each
 patchright-cli selftest --online
 # environment: browsers, versions, directories, stray config and environment variables
 patchright-cli doctor
 ```
 
-`selftest` exits 1 on any critical failure. See [references/selftest.md](references/selftest.md).
+`selftest` exits 1 on any critical failure; `selftest --strict` exits 1 on any `FAIL`, so a headless run on a machine without a GPU fails on the software WebGL check instead of passing. See [references/selftest.md](references/selftest.md).
 
 ## Commands
 
@@ -319,7 +323,7 @@ patchright-cli highlight --hide
 patchright-cli config-print
 ```
 
-### Stealth
+### Environment and diagnostics
 
 ```bash
 patchright-cli env
@@ -440,8 +444,8 @@ If the snapshot shows "Checking your browser", "Verify you are human", a Turnsti
 
 1. Wait: `patchright-cli run-code "async page => page.waitForLoadState('networkidle')"`, then `snapshot` again, at most twice.
 2. `screenshot` and show the user what the page looks like.
-3. Do not click the challenge repeatedly, do not reload in a loop, do not switch sessions or proxies in the middle of a flow: each attempt lowers the reputation of the identity and the IP.
-4. If the session is headless, retry once headed (`close`, then `open --headed`): some protections trip only on headless tells. If it persists, report it and stop, or hand it over: in a headed session `wait-for-user 300` lets the user answer the challenge in the visible window. A persistent block on a fresh identity is usually IP reputation, not the browser; a block that appears only after actions is usually behavioral.
+3. Do not click the challenge repeatedly, do not reload in a loop, do not switch sessions or proxies in the middle of a flow: repeated attempts can make the site challenge the session more aggressively.
+4. If the session is headless, retry once headed (`close`, then `open --headed`): some sites load or verify differently in headless mode. If it persists, report it and stop, or hand it over: in a headed session `wait-for-user 300` lets the user answer the challenge in the visible window. A block on a fresh session is often the network or account reputation, not the browser; a block that appears only after actions may be policy or rate-limit related. Do not try to work around the challenge yourself.
 
 ## Installation
 
@@ -482,10 +486,10 @@ patchright-cli close-all
 
 * **Shells, sandboxes, permission modes and security** [references/environments.md](references/environments.md)
 * **Linux, Windows and macOS: displays, permissions, Gatekeeper, console windows** [references/platforms.md](references/platforms.md)
-* **How detection works and what this tool does about it** [references/stealth.md](references/stealth.md)
-* **Proxy, geoip, timezone and language** [references/proxy-and-geo.md](references/proxy-and-geo.md)
-* **Identity and profiles** [references/identity.md](references/identity.md)
-* **Self-test and detectors** [references/selftest.md](references/selftest.md)
+* **How browser consistency checks work and what patchright-cli does** [references/stealth.md](references/stealth.md)
+* **Proxy and regional settings: timezone, language and geolocation** [references/proxy-and-geo.md](references/proxy-and-geo.md)
+* **Profiles and session identity** [references/identity.md](references/identity.md)
+* **Self-test and compatibility check pages** [references/selftest.md](references/selftest.md)
 * **Browser session management** [references/session-management.md](references/session-management.md)
 * **Running custom code with `run-code`** [references/running-code.md](references/running-code.md)
 * **Request mocking** [references/request-mocking.md](references/request-mocking.md)

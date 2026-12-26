@@ -40,6 +40,7 @@ import { loadHelp } from './help';
 import { killAllDaemons } from './killAll';
 import { bundledSkillDir, parseSkillTarget, skillInstallDir, workspaceMarker } from './paths';
 import { stealth } from './stealth';
+import { resolveIsolated } from './stealth/launchProfile';
 import { minimist } from './args';
 import { processExit } from './bootstrap';
 
@@ -143,7 +144,7 @@ export async function program(options?: { args?: MinimistArgs, embedderVersion?:
     if (command) {
       output.help(command.help);
     } else {
-      const lines = [`patchright-cli - anti-detection browser automation for AI agents (${corePackageJSON.name} ${corePackageJSON.version})`];
+      const lines = [`patchright-cli - browser automation for AI agents (${corePackageJSON.name} ${corePackageJSON.version})`];
       if (agentSkill)
         lines.push(`Agent skill: ${agentSkill}`);
       lines.push(help.global);
@@ -381,8 +382,10 @@ async function startSession(sessionName: string, registry: Registry, clientInfo:
   // Resolved before the launch so a bad --idle-timeout/--owner-pid never leaves a daemon behind.
   const lifetime = resolveLifetime(args, loaded.config, process.env);
   // Chrome runs one browser per profile; say who holds it instead of failing in the browser.
-  if (mode === 'open' && typeof args.profile === 'string' && args.profile && args.isolated !== true)
-    await assertProfileFree(registry, args.profile, cwd, { session: sessionName, daemonDir: clientInfo.daemonProfilesDir });
+  const isolated = resolveIsolated(args, loaded.config.stealth ?? {});
+  const wantedProfile = isolated ? undefined : (typeof args.profile === 'string' && args.profile ? args.profile : loaded.config.browser?.userDataDir);
+  if (mode === 'open' && wantedProfile)
+    await assertProfileFree(registry, wantedProfile, cwd, { session: sessionName, daemonDir: clientInfo.daemonProfilesDir });
 
   const profile = await stealth.resolveLaunchProfile({
     mode,
