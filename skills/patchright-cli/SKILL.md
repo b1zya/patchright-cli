@@ -450,7 +450,7 @@ If the snapshot shows "Checking your browser", "Verify you are human", a Turnsti
 ## Installation
 
 ```bash
-npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.3.0/b1zya-patchright-cli-0.3.0.tgz
+npm install -g --allow-remote=root https://github.com/b1zya/patchright-cli/releases/download/v0.3.1/b1zya-patchright-cli-0.3.1.tgz
 patchright-cli doctor
 patchright-cli install --skills   # .claude/skills ; --skills=agents for .agents/skills ; --global for every project
 ```

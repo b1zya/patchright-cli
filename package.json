@@ -1,6 +1,6 @@
 {
   "name": "@b1zya/patchright-cli",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Browser automation CLI for AI agents: patchright-core daemon with real Chrome, persistent profiles and consistent browser defaults",
   "repository": {
     "type": "git",
