@@ -89,6 +89,28 @@ test('warns when installed skill is out of date', async ({}) => {
   }));
 });
 
+test('install --skills --global fills the home directory and leaves no workspace marker', async ({}) => {
+  const cwd = test.info().outputPath();
+  const home = test.info().outputPath('user');
+  fs.mkdirSync(home, { recursive: true });
+  const env = { NO_UPDATE_NOTIFIER: '1', HOME: home, USERPROFILE: home };
+  const skillDir = path.join(home, '.claude', 'skills', 'patchright-cli');
+
+  const text = await runCli(['install', '--skills', '--global'], env);
+  expect(text.exitCode).toBe(0);
+  expect(text.output).toContain(`Installed the skill to ${skillDir}`);
+  expect(text.output).not.toContain('Workspace initialized');
+  expect(fs.existsSync(path.join(skillDir, 'SKILL.md'))).toBe(true);
+
+  const json = JSON.parse((await runCli(['install', '--skills=agents', '-g', '--json'], env)).output);
+  expect(json).toEqual({ installed: true, skillDir: path.join(home, '.agents', 'skills', 'patchright-cli') });
+
+  // A marker here would turn the directory, often the home itself, into a shared workspace.
+  for (const dir of [cwd, home])
+    expect(fs.existsSync(path.join(dir, '.playwright'))).toBe(false);
+  expect(fs.existsSync(path.join(cwd, '.claude'))).toBe(false);
+});
+
 test('warns when an installed reference file drifts', async ({}) => {
   expect(await runCli(['install', '--skills'], { NO_UPDATE_NOTIFIER: '1' })).toEqual(expect.objectContaining({
     exitCode: 0,

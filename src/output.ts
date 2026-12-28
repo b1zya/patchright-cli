@@ -56,7 +56,8 @@ export type VersionInfo = {
 };
 
 export type InstallResult = {
-  workspaceDir: string;
+  // Absent for a --global install, which touches no workspace.
+  workspaceDir?: string;
   skillDir?: string;
 };
 
@@ -316,9 +317,10 @@ export class TextOutput implements Output {
   }
 
   installed(result: InstallResult): void {
-    console.log(`Workspace initialized at ${result.workspaceDir}`);
+    if (result.workspaceDir)
+      console.log(`Workspace initialized at ${result.workspaceDir}`);
     if (result.skillDir)
-      console.log(`Installed the skill to ${path.relative(process.cwd(), result.skillDir) || '.'}`);
+      console.log(`Installed the skill to ${result.workspaceDir ? path.relative(process.cwd(), result.skillDir) || '.' : result.skillDir}`);
   }
 
   show(_session: string, pid: number | undefined): void {
