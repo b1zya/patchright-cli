@@ -174,6 +174,7 @@ test('wait-for-user rejects a bad timeout and refuses an invisible (headless) wi
   const refused = await runCli(['-s=blind', 'wait-for-user', '1']);
   expect(refused.exitCode).toBe(1);
   expect(refused.output + refused.error).toMatch(/headless: the user cannot see/);
+  expect(refused.output + refused.error).toContain('open it again with --headed');
   expect(await runCli(['-s=blind', 'close'])).toEqual(expect.objectContaining({ exitCode: 0 }));
 });
 

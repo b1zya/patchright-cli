@@ -2,7 +2,7 @@
 
 ## What it is for
 
-The tool opens pages, reads and extracts content, fills forms, takes snapshots and keeps a browser profile. It does not solve CAPTCHAs; when a challenge blocks a step, hand the window to the user with `wait-for-user` or report it.
+The tool opens pages, reads and extracts content, fills forms, takes snapshots and keeps a browser profile. It does not solve CAPTCHAs; when a challenge blocks a step, hand the window to the user with `wait-for-user`; report it and stop only when nobody can see or answer it.
 
 ## Three layers of browser checks
 

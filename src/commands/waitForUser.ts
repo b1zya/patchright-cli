@@ -64,7 +64,7 @@ export function displayProblem(platform: NodeJS.Platform = process.platform, env
 
 export function visibilityProblem(ctx: CommandContext, deps: Pick<WaitForUserDeps, 'isHeadless' | 'displayProblem'>): string | undefined {
   if (deps.isHeadless(ctx))
-    return `Session '${ctx.sessionName}' is headless: the user cannot see the window, so there is nothing to hand over. Run 'patchright-cli -s=${ctx.sessionName} close', open it again without --headless (headed is the default), and only then ask the user to act.`;
+    return `Session '${ctx.sessionName}' is headless: the user cannot see the window, so there is nothing to hand over. Run 'patchright-cli -s=${ctx.sessionName} close', open it again with --headed (the default has no window), and only then ask the user to act.`;
   return deps.displayProblem();
 }
 

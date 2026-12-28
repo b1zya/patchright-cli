@@ -464,12 +464,17 @@ async function runInSessionOrStop(entry: SessionFile, clientInfo: ClientInfo, ar
 
 // Unlike upstream, `install` never spawns the daemon's --init-workspace: that would install
 // the playwright-cli skill and silently download a browser. It only creates the workspace
-// marker the daemon looks for and copies our own skill when --skills is given.
+// marker the daemon looks for and copies our own skill when --skills is given. A --global
+// install is about the home directory, not this one, so it leaves no marker: run from the
+// home directory it would put every project below it into one workspace, sharing sessions
+// and profiles.
 async function installWorkspace(args: MinimistArgs, clientInfo: ClientInfo): Promise<InstallResult> {
   const workspaceDir = clientInfo.workspaceDir ?? process.cwd();
-  const markerDir = path.join(workspaceDir, workspaceMarker);
-  await fs.promises.mkdir(markerDir, { recursive: true });
-  const result: InstallResult = { workspaceDir };
+  const result: InstallResult = {};
+  if (!args.global) {
+    await fs.promises.mkdir(path.join(workspaceDir, workspaceMarker), { recursive: true });
+    result.workspaceDir = workspaceDir;
+  }
   if (args.skills) {
     const target = parseSkillTarget(args.skills);
     const root = args.global ? clientInfo.homeDir : workspaceDir;

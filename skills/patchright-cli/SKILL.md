@@ -21,7 +21,7 @@ patchright-cli drives a real Google Chrome through Patchright for browser tasks.
 
 ### What it is for
 
-Open pages, read and extract their contents, take snapshots and screenshots, fill forms, click through flows, manage tabs and storage, and keep a persistent browser profile between runs. When a site shows a challenge that blocks a step, hand the browser window over with `wait-for-user` in a headed session or report what you see; the tool does not solve CAPTCHAs itself.
+Open pages, read and extract their contents, take snapshots and screenshots, fill forms, click through flows, manage tabs and storage, and keep a persistent browser profile between runs. When a site shows a challenge that blocks a step, hand the browser window over to the user with `wait-for-user` in a headed session and continue from where they left it; the tool does not solve CAPTCHAs itself.
 
 ### What you must not do
 
@@ -39,7 +39,7 @@ Open pages, read and extract their contents, take snapshots and screenshots, fil
 | `highlight`, `video-show-actions`, `video-start --cursor`, `show --annotate` on sites that check the DOM | they add overlay DOM the page can observe | use them on your own pages |
 | `recording-start` on sites that check the DOM | the recorder adds a `__pw_recorder` binding to the page main world and an overlay element, on every page, until `recording-stop` | record on your own pages; drive other sites with the normal commands |
 | mix proxies inside one session, or `state-load` another profile's state | breaks the session's continuity | one session = one profile = one proxy |
-| solve or repeatedly click CAPTCHAs / challenges | outside the tool's scope and the user's to answer | wait, re-snapshot, report to the user |
+| solve or repeatedly click CAPTCHAs / challenges | outside the tool's scope and the user's to answer | wait, re-snapshot, then offer the user the window ("Handling challenge pages") |
 
 ## Adapt to the system first
 
@@ -445,7 +445,11 @@ If the snapshot shows "Checking your browser", "Verify you are human", a Turnsti
 1. Wait: `patchright-cli run-code "async page => page.waitForLoadState('networkidle')"`, then `snapshot` again, at most twice.
 2. `screenshot` and show the user what the page looks like.
 3. Do not click the challenge repeatedly, do not reload in a loop, do not switch sessions or proxies in the middle of a flow: repeated attempts can make the site challenge the session more aggressively.
-4. If the session is headless, retry once headed (`close`, then `open --headed`): some sites load or verify differently in headless mode. If it persists, report it and stop, or hand it over: in a headed session `wait-for-user 300` lets the user answer the challenge in the visible window. A block on a fresh session is often the network or account reputation, not the browser; a block that appears only after actions may be policy or rate-limit related. Do not try to work around the challenge yourself.
+4. If the session is headless, reopen it once with a window (`close`, then `open --headed <url>`; the profile keeps the logins) and `snapshot`: some sites load or verify differently in headless mode, and the user needs the window for the next step anyway.
+5. Still there: hand it over. Do not end the task on a challenge the user can answer in a few seconds. First tell them in one sentence what to do in the open window, then run `wait-for-user 300` and continue from the snapshot it returns. It returns early only when the page address changes; a widget embedded in a form does not change it, so use a shorter wait there (`wait-for-user 90`) and read the snapshot.
+6. Report and stop only when a handover cannot work: no display a person can see (`env` says so), nobody there to answer (a scheduled or unattended run), the user declines, or the challenge comes back after they passed it. Say what you saw and what is left to do. A block on a fresh session is often the network or account reputation, not the browser; a block that appears only after actions may be policy or rate-limit related.
+
+A plain refusal ("Access denied", "You have been blocked") has nothing for the user to answer: report it. In no case try to work around the challenge yourself.
 
 ## Installation
 

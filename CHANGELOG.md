@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- `install --skills --global` no longer marks the current directory as a workspace. Run from the home directory it left a `.playwright` there, and every project below without a marker of its own then shared one workspace, with its sessions and profiles. It prints the full path of the installed skill, and `--json` has no `workspaceDir` for it.
+- `wait-for-user` on a headless session tells you to reopen it with `--headed`. It still said that headed is the default, so following it opened another invisible browser.
+
+### Changed
+- Skill: a CAPTCHA or another challenge the user can answer is handed over in a visible window by default; reporting and stopping is for the cases where nobody can see the window or answer.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added
